@@ -1,7 +1,7 @@
 from __future__ import annotations
 from typing import List
 # pyrefly: ignore [missing-import]
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class PointModel(BaseModel):
@@ -40,6 +40,15 @@ class BubblesPayload(BaseModel):
     bubbles: List[BubbleUpdateModel]
 
 
+class GlossaryEntryModel(BaseModel):
+    source: str = Field(min_length=1)
+    target: str = Field(min_length=1)
+
+
+class GlossaryPayload(BaseModel):
+    glossary: List[GlossaryEntryModel]
+
+
 class ReorderRequest(BaseModel):
     new_order: List[str]
 
@@ -49,6 +58,11 @@ class StrokeModel(BaseModel):
     brushSize: float
     brushColor: str = "#ffffff"
     type: str = "eraser"
+    hardness: float | None = None
+    sourceMode: str | None = None
+    sourceAnchor: PointModel | None = None
+    deltaX: float | None = None
+    deltaY: float | None = None
 
 
 class StrokesPayload(BaseModel):

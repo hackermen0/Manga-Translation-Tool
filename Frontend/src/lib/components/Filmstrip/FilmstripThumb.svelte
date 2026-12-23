@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { BACKEND_URL } from '$lib/config';
     import { useSortable } from "@dnd-kit-svelte/sortable";
     import { CSS, styleObjectToString } from '@dnd-kit-svelte/utilities';
     import type { UniqueIdentifier } from "@dnd-kit-svelte/core";
@@ -11,7 +12,6 @@
         onclick: () => void 
     }>();
     
-    const BACKEND_URL = "http://127.0.0.1:8000";
 
     const { attributes, listeners, node, transform, transition, isDragging, activatorNode } = useSortable({
         id: page.pageId as UniqueIdentifier

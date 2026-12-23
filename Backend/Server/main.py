@@ -4,7 +4,6 @@ from pathlib import Path
 
 backend_dir = Path(__file__).resolve().parent.parent
 sys.path.append(str(backend_dir))
-sys.path.append(str(backend_dir / "server"))
 
 # pyrefly: ignore [missing-import]
 from fastapi import FastAPI
@@ -16,6 +15,9 @@ from fastapi.staticfiles import StaticFiles
 from config import WORKSPACES_DIR
 from routers.workspace import router as workspace_router
 from routers.page import router as page_router
+from routers.detection import router as detection_router
+from routers.inpainting import router as inpainting_router
+from routers.text import router as text_router
 
 app = FastAPI(title="Manga Translation Engine Hub")
 
@@ -54,6 +56,9 @@ app.mount("/workspaces", SimpleCORSMiddleware(StaticFiles(directory=str(WORKSPAC
 
 app.include_router(workspace_router)
 app.include_router(page_router)
+app.include_router(detection_router)
+app.include_router(inpainting_router)
+app.include_router(text_router)
 
 if __name__ == "__main__":
     # pyrefly: ignore [missing-import]

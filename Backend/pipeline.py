@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import json
 import sys
 from abc import ABC, abstractmethod
@@ -19,32 +18,11 @@ if str(BACKEND_ROOT) not in sys.path:
 from inpainting.cleaner import HybridMangaCleaner
 from ocr.processor import MangaOCRProcessor
 
-_DETECTOR_CLASS: type | None = None
-
-
 def _get_detector_class():
-    global _DETECTOR_CLASS
-    if _DETECTOR_CLASS is not None:
-        return _DETECTOR_CLASS
+    # Imported on demand: YOLO is slow to load and unused with --metadata.
+    from speech_bubble_detection.detector import SpeechBubbleDetector
 
-    detector_path = BACKEND_ROOT / "speech-bubble-detection" / "detector.py"
-    if not detector_path.exists():
-        raise FileNotFoundError(f"Speech bubble detector not found at: {detector_path}")
-
-    spec = importlib.util.spec_from_file_location(
-        "speech_bubble_detector", detector_path
-    )
-    if spec is None or spec.loader is None:
-        raise ImportError("Unable to load the speech bubble detector module.")
-
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-
-    if not hasattr(module, "SpeechBubbleDetector"):
-        raise ImportError("SpeechBubbleDetector class not found in detector module.")
-
-    _DETECTOR_CLASS = module.SpeechBubbleDetector
-    return _DETECTOR_CLASS
+    return SpeechBubbleDetector
 
 
 def _ensure_dir(path: str | Path | None):

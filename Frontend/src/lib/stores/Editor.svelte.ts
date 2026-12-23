@@ -1,10 +1,12 @@
 import { layerStateManager } from './LayerStateManager.svelte';
 import { imageState } from './Image.svelte';
 import { historyManager } from './History.svelte';
+import { glossaryStateManager } from './Glossary.svelte';
 import {
     type Point,
     type TypesetStyle,
     DEFAULT_TYPESET_STYLE,
+    type GlossaryTerm,
     type MangaBubble,
     type RedrawingStroke,
     type MangaPage
@@ -26,7 +28,6 @@ import {
 class EditorState {
     activeSession = $state('detection');
 
-    // QC visual proofing overlay states
     qcMode = $state<'onion' | 'split'>('onion');
     qcBlendValue = $state<number>(50);
     qcSplitPercentage = $state<number>(50);
@@ -44,7 +45,7 @@ class EditorState {
     pages = $state<MangaPage[]>([]);
 
     activeDetectionTool = $state<'edit' | 'drag' | 'create' | 'delete'>('edit');
-    activeRedrawingTool = $state<'pan' | 'eraser' | 'restore' | 'heal'>('pan');
+    activeRedrawingTool = $state<'pan' | 'eraser' | 'restore' | 'heal' | 'clone'>('pan');
     healBrushHardness = $state(0.75);
     healSourceMode = $state<'auto' | 'manual'>('auto');
     healSourceAnchor = $state<{ x: number; y: number } | null>(null);
@@ -52,16 +53,50 @@ class EditorState {
     brushSize = $state(20);
     brushColor = $state('#ffffff');
 
+    cloneSource = $state<{ x: number; y: number } | null>(null);
+    initialCloneSource = $state<{ x: number; y: number } | null>(null);
+    cloneDelta = $state<{ x: number; y: number } | null>(null);
+    cloneAligned = $state<boolean>(true);
+    isAltPressed = $state<boolean>(false);
+
+    constructor() {
+        if (typeof window !== 'undefined') {
+            window.addEventListener('keydown', (e) => {
+                if (e.key === 'Alt') {
+                    if (this.activeSession === 'redrawing' && this.activeRedrawingTool === 'clone') {
+                        e.preventDefault();
+                    }
+                    this.isAltPressed = true;
+                }
+            });
+            window.addEventListener('keyup', (e) => {
+                if (e.key === 'Alt') {
+                    if (this.activeSession === 'redrawing' && this.activeRedrawingTool === 'clone') {
+                        e.preventDefault();
+                    }
+                    this.isAltPressed = false;
+                }
+            });
+            window.addEventListener('blur', () => {
+                this.isAltPressed = false;
+            });
+        }
+    }
+
     setDetectionTool(tool: 'edit' | 'drag' | 'create' | 'delete') {
         this.activeDetectionTool = tool;
     }
 
-    setRedrawingTool(tool: 'pan' | 'eraser' | 'restore' | 'heal') {
+    setRedrawingTool(tool: 'pan' | 'eraser' | 'restore' | 'heal' | 'clone') {
         this.activeRedrawingTool = tool;
-        // Reset heal source anchor when switching away from heal tool
         if (tool !== 'heal') {
             this.healSourceAnchor = null;
             this.healSourceMode = 'auto';
+        }
+        if (tool !== 'clone') {
+            this.cloneSource = null;
+            this.initialCloneSource = null;
+            this.cloneDelta = null;
         }
     }
 
@@ -81,12 +116,13 @@ class EditorState {
         this.activeSession = section;
     }
 
-    initWorkspace(workspaceData: { workspace_id: string; name?: string; pages: any[] }) {
+    initWorkspace(workspaceData: { workspace_id: string; name?: string; glossary?: GlossaryTerm[]; pages: any[] }) {
         this.activePageId = null;
         this.activeBubbleId = null;
         layerStateManager.reset();
         imageState.reset();
         historyManager.clear();
+        glossaryStateManager.load(workspaceData.workspace_id, workspaceData.glossary ?? []);
 
         this.workspaceId = workspaceData.workspace_id;
         this.workspaceName = workspaceData.name || workspaceData.workspace_id;

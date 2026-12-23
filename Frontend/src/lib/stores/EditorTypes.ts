@@ -52,10 +52,17 @@ export interface RedrawingStroke {
     points: Point[];
     brushSize: number;
     brushColor: string;
-    type: 'eraser' | 'restore' | 'heal';
+    type: 'eraser' | 'restore' | 'heal' | 'clone';
     hardness?: number;
     sourceMode?: 'auto' | 'manual';
     sourceAnchor?: Point | null;
+    deltaX?: number;
+    deltaY?: number;
+}
+
+export interface GlossaryTerm {
+    source: string;
+    target: string;
 }
 
 export interface MangaPage {

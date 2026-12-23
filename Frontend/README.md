@@ -1,38 +1,12 @@
-# sv
+# Frontend
 
-Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
+The SvelteKit editor. Setup is described in the [main README](../README.md).
 
-## Creating a project
+| Command | Purpose |
+|---|---|
+| `npm run dev` | Development server on port 5173 |
+| `npm run build` | Static build used by the Electron app |
+| `npm test` | Unit tests |
+| `npm run check` | Type check |
 
-If you're seeing this, you've probably already done this step. Congrats!
-
-```bash
-# create a new project in the current directory
-npx sv create
-
-# create a new project in my-app
-npx sv create my-app
-```
-
-## Developing
-
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
-
-```bash
-npm run dev
-
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
-```
-
-## Building
-
-To create a production version of your app:
-
-```bash
-npm run build
-```
-
-You can preview the production build with `npm run preview`.
-
-> To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
+Set `VITE_BACKEND_URL` to use a backend other than `http://127.0.0.1:8000`.

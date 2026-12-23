@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { editorState, historyManager } from '$lib';
 	import { DEFAULT_TYPESET_STYLE } from '$lib/stores/Editor.svelte';
+	import { autoFitFontSize } from '$lib/export/textLayout';
 	import type { TypesetStyle, MangaBubble } from '$lib/stores/Editor.svelte';
 	let { intrinsicWidth, intrinsicHeight, interactive = true } = $props<{
 		intrinsicWidth: number;
@@ -10,58 +11,24 @@
 	let svgElement: SVGSVGElement;
 	let pendingSnapshot: any = null;
 
-	// Auto-fit: calculate max font size that fits text inside a bounding box
-	function autoFitFontSize(
-		text: string,
-		boxWidth: number,
-		boxHeight: number,
-		style: TypesetStyle
-	): number {
-		if (!text.trim() || boxWidth <= 0 || boxHeight <= 0) return 12;
-		const canvas = document.createElement('canvas');
-		const ctx = canvas.getContext('2d')!;
-		const padding = Math.min(boxWidth, boxHeight) * 0.1;
-		const availW = boxWidth - padding * 2;
-		const availH = boxHeight - padding * 2;
-		if (availW <= 0 || availH <= 0) return 8;
+	// Bumped once fonts finish loading: text measured with a fallback font is the wrong size.
+	let fontsVersion = $state(0);
+	$effect(() => {
+		const families = new Set(
+			(editorState.activePage?.bubbles ?? []).map(
+				(b) => (b.typeset ?? DEFAULT_TYPESET_STYLE).fontFamily
+			)
+		);
+		Promise.allSettled([...families].map((f) => document.fonts.load(`16px "${f}"`))).then(
+			() => fontsVersion++
+		);
+	});
 
-		const isVertical = style.writingMode === 'vertical';
-		const limitLength = isVertical ? availH : availW;
-		const limitThickness = isVertical ? availW : availH;
-
-		let lo = 6;
-		let hi = Math.min(boxWidth, boxHeight);
-		let bestSize = lo;
-		for (let iter = 0; iter < 20; iter++) {
-			const mid = Math.floor((lo + hi) / 2);
-			if (mid <= lo) break;
-			const fontStr = `${style.fontStyle === 'italic' ? 'italic ' : ''}${style.fontWeight === 'bold' ? 'bold ' : ''}${mid}px "${style.fontFamily}", sans-serif`;
-			ctx.font = fontStr;
-			// Word-wrap the text
-			const words = text.split(/\s+/);
-			const lines: string[] = [];
-			let currentLine = '';
-			for (const word of words) {
-				const testLine = currentLine ? `${currentLine} ${word}` : word;
-				const metrics = ctx.measureText(testLine);
-				if (metrics.width > limitLength && currentLine) {
-					lines.push(currentLine);
-					currentLine = word;
-				} else {
-					currentLine = testLine;
-				}
-			}
-			if (currentLine) lines.push(currentLine);
-			const totalThickness = lines.length * mid * style.lineHeight;
-			if (totalThickness <= limitThickness && lines.every((l) => ctx.measureText(l).width <= limitLength)) {
-				bestSize = mid;
-				lo = mid;
-			} else {
-				hi = mid;
-			}
-		}
-		return bestSize;
+	function fitFontSize(bubble: MangaBubble, width: number, height: number, style: TypesetStyle) {
+		fontsVersion;
+		return autoFitFontSize(bubble.en_text, width, height, style);
 	}
+
 	// Compute bounding box from polygon points
 	function getBBox(points: { x: number; y: number }[]) {
 		if (!points || points.length === 0) return { x: 0, y: 0, width: 0, height: 0, cx: 0, cy: 0 };
@@ -346,7 +313,7 @@
 			{@const isSelected = editorState.activeBubbleId === bubble.id}
 			{@const pointsString = bubble.points.map((p) => `${p.x},${p.y}`).join(' ')}
 			{@const computedFontSize = style.autoFit
-				? autoFitFontSize(bubble.en_text, bbox.width, bbox.height, style)
+				? fitFontSize(bubble, bbox.width, bbox.height, style)
 				: style.fontSize}
 			{@const padding = Math.min(bbox.width, bbox.height) * 0.1}
 			<g>

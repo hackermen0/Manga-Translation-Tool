@@ -1,0 +1,29 @@
+# Runtime dependencies for the FastAPI backend (Python 3.11 to 3.13).
+# Install from the repository root:  pip install -r requirements.txt
+
+# API server
+fastapi==0.115.12
+uvicorn==0.34.2
+python-multipart==0.0.20
+pydantic==2.11.4
+python-dotenv==1.1.0
+
+# Detection, inpainting and image processing
+ultralytics==8.4.65
+torch==2.12.0
+torchvision==0.27.0
+onnx==1.24.0
+onnxruntime==1.27.0
+opencv-python==4.13.0.92
+numpy==2.2.6
+pillow==11.2.1
+
+# OCR
+manga-ocr==0.1.14
+transformers==5.11.0
+
+# Translation
+google-genai==2.8.0
+
+# Optional: Stable Diffusion fallback in the CLI pipeline (--inpaint-model)
+# diffusers

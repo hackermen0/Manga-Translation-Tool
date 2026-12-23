@@ -1,71 +1,76 @@
+"""Lazily constructed, process-wide model instances.
+
+Heavy imports live inside the getters so the API can start (and be tested)
+without torch, YOLO or any model weights being present.
+"""
+
 import sys
+from functools import lru_cache
 from pathlib import Path
 
 backend_dir = Path(__file__).resolve().parent.parent
 if str(backend_dir) not in sys.path:
     sys.path.append(str(backend_dir))
 
-# noqa: E402
-from ocr.processor import MangaOCRProcessor
-from translation.translate import MangaTranslationEngine
-from speech_bubble_detection.detector import SpeechBubbleDetector
-from inpainting.cleaner import HybridMangaCleaner
-
-from config import SPEECH_BUBBLE_DETECTOR_WEIGHTS, TEXT_DETECTOR_WEIGHTS
-from ultralytics import YOLO
-
-bubble_detector = SpeechBubbleDetector(SPEECH_BUBBLE_DETECTOR_WEIGHTS)
-text_detector = YOLO(TEXT_DETECTOR_WEIGHTS, task="detect")
-
-ocr_processor = None
-manga_cleaner = None
-manga_translator = None
+from config import LAMA_WEIGHTS, SPEECH_BUBBLE_DETECTOR_WEIGHTS, TEXT_DETECTOR_WEIGHTS
 
 
-def get_ocr_processor():
-    global ocr_processor
-    if ocr_processor is None:
-        ocr_processor = MangaOCRProcessor()
-    return ocr_processor
-
-
-def get_manga_cleaner():
-    global manga_cleaner
-    if manga_cleaner is None:
-        manga_cleaner = HybridMangaCleaner(
-            generative_model_id_or_path=None
+def _require_weights(path: Path) -> str:
+    if not path.exists():
+        raise FileNotFoundError(
+            f"Model weights not found at {path}. Run: python Backend/download_models.py"
         )
-    return manga_cleaner
+    return str(path)
 
 
+@lru_cache(maxsize=None)
+def get_bubble_detector():
+    from speech_bubble_detection.detector import SpeechBubbleDetector
+
+    return SpeechBubbleDetector(_require_weights(SPEECH_BUBBLE_DETECTOR_WEIGHTS))
+
+
+@lru_cache(maxsize=None)
+def get_text_detector():
+    from ultralytics import YOLO
+
+    return YOLO(_require_weights(TEXT_DETECTOR_WEIGHTS), task="detect")
+
+
+@lru_cache(maxsize=None)
+def get_ocr_processor():
+    from ocr.processor import MangaOCRProcessor
+
+    return MangaOCRProcessor()
+
+
+@lru_cache(maxsize=None)
+def get_manga_cleaner():
+    from inpainting.cleaner import HybridMangaCleaner
+
+    return HybridMangaCleaner(generative_model_id_or_path=None)
+
+
+@lru_cache(maxsize=None)
 def get_manga_translator():
-    global manga_translator
-    if manga_translator is None:
-        manga_translator = MangaTranslationEngine()
-    return manga_translator
+    from translation.translate import MangaTranslationEngine
+
+    return MangaTranslationEngine()
 
 
-lama_session = None
-
+@lru_cache(maxsize=None)
 def get_lama_session():
-    global lama_session
-    if lama_session is None:
-        import onnxruntime as ort
-        import torch
-        
-        # Paths to the model files
-        model_dir = Path(__file__).resolve().parent.parent / "models"
-        onnx_path = model_dir / "lama_manga_dynamic.onnx"
-        
-        if not onnx_path.exists():
-            import urllib.request
-            print("Downloading LaMa ONNX model...")
-            url = "https://huggingface.co/Carve/LaMa-ONNX/resolve/main/lama_fp32.onnx"
-            urllib.request.urlretrieve(url, str(onnx_path))
-            print("LaMa ONNX model download complete!")
-            
-        providers = ['CUDAExecutionProvider', 'CPUExecutionProvider'] if torch.cuda.is_available() else ['CPUExecutionProvider']
-        print(f"Initializing LaMa InferenceSession with providers: {providers}")
-        lama_session = ort.InferenceSession(str(onnx_path), providers=providers)
-        
-    return lama_session
+    # torch is imported first so its bundled CUDA libraries are discoverable.
+    import torch
+    import onnxruntime as ort
+
+    if not LAMA_WEIGHTS.exists():
+        from download_models import download
+
+        download("lama_manga_dynamic.onnx")
+
+    providers = ["CPUExecutionProvider"]
+    if torch.cuda.is_available():
+        providers.insert(0, "CUDAExecutionProvider")
+    print(f"Initializing LaMa InferenceSession with providers: {providers}")
+    return ort.InferenceSession(str(LAMA_WEIGHTS), providers=providers)

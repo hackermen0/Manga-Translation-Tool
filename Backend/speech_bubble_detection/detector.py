@@ -130,37 +130,3 @@ class SpeechBubbleDetector:
             "bubbles": bubble_list,
             "annotated_img": annotated_image,
         }
-
-
-# ==============================================================================
-# Local Sandbox Execution Loop
-# ==============================================================================
-# if __name__ == "__main__":
-#     from pathlib import Path
-
-#     MODEL_PATH = r"C:\Users\KIIT\Documents\Coding Projects\Python projects\On-going Projects\Manga Translation Tool\Backend\models\speech_bubble_detector.pt"
-#     IMAGE_PATH = r"C:\Users\KIIT\Documents\Coding Projects\Python projects\On-going Projects\Manga Translation Tool\Backend\translation-pipeline\raw\103.jpg"
-#     OUTPUT_DIR = Path("output")
-#     OUTPUT_DIR.mkdir(exist_ok=True)
-
-#     # Initialize the class system once
-#     detector = SpeechBubbleDetector(MODEL_PATH)
-
-#     # Process page logic using the verified 0.2 confidence baseline
-#     payload = detector.process_page(IMAGE_PATH, conf=0.2)
-
-#     # Extract structural components
-#     stem = Path(IMAGE_PATH).stem
-#     cv2.imwrite(str(OUTPUT_DIR / f"{stem}_combined_mask.png"), payload["combined_mask"])
-#     cv2.imwrite(str(OUTPUT_DIR / f"{stem}_annotated.png"), payload["annotated_img"])
-
-#     print(f"Processed {len(payload['bubbles'])} bubble segments successfully.")
-#     bubble_payload = [
-#         {key: val for key, val in bubble.items() if key != "mask"}
-#         for bubble in payload["bubbles"]
-#     ]
-
-#     print(bubble_payload)
-
-#     with open(rf"{OUTPUT_DIR}/bb_box_data.json", "w") as f:
-#         json.dump(bubble_payload, f)

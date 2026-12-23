@@ -1,249 +1,184 @@
 # Manga Translation Tool
 
-A full-stack desktop application for automated manga translation, built like a modern image editor and purpose-built for scanlation workflows.
+[![CI](https://github.com/hackermen0/Manga-Translation-Tool/actions/workflows/ci.yml/badge.svg)](https://github.com/hackermen0/Manga-Translation-Tool/actions/workflows/ci.yml)
 
-The tool detects speech bubbles using a custom-trained YOLOv8 segmentation model, inpaints the original Japanese text to produce a clean canvas, translates the extracted text, and redraws translated English text directly onto the page — all from a single Electron-based UI.
+A desktop editor that takes a raw manga page to a typeset English one. It finds the speech bubbles, reads and translates the Japanese, erases the original lettering and typesets the translation, and lets you correct every step by hand.
 
----
+![Detecting, translating, cleaning and typesetting a page](docs/images/demo.gif)
 
-## Demo
+**Before and after** (automatic output, no manual edits):
 
-<img width="720" height="1024" alt="bubble_cluster_024" src="https://github.com/user-attachments/assets/ca5e6458-ca23-4944-86e5-ca08fd8e3c77" />
-<img width="720" height="1024" alt="final_processed_024" src="https://github.com/user-attachments/assets/dce16e52-6d00-4a0a-aade-fb70b0104538" />
-<img width="720" height="1024" alt="redrawn_024" src="https://github.com/user-attachments/assets/ce47f6dc-292f-4a4d-91e0-4930bcf4b318" />
-<img width="1904" height="962" alt="image" src="https://github.com/user-attachments/assets/8461fe66-246c-407b-a67b-cd031442b506" />
+![The original Japanese page next to the translated page](docs/images/before-after.png)
 
----
+<sub>Artwork: *Give My Regards to Black Jack* by SHUHO SATO (ブラックジャックによろしく　佐藤秀峰), used under the author's [free-use terms](https://densho810.com/free/).</sub>
 
-## Features
+## Highlights
 
-- **Speech Bubble Detection** — Custom fine-tuned YOLOv8m-seg model achieves 0.981 mask mAP50 and 0.904 mask mAP50-95, trained on 8,200+ manga images across diverse art styles and panel layouts
-- **Hybrid Inpainting** — Programmatic white-fill with variable border erosion and per-page confidence tuning produces a clean canvas for text redrawing; Stable Diffusion inpainting support planned for complex backgrounds
-- **OCR Text Detection** — Extracts Japanese text from manga pages using Google Vision API, with planned migration to MangaOCR for a fully offline, free pipeline
-- **Mask-Contained Text Grouping** — OCR detections are assigned to speech bubbles using pixel-level mask containment; DBSCAN spatial clustering serves as a fallback for floating text and SFX outside bubble regions
-- **Contextual Translation** — Translates grouped bubble text using Google Translate API, with surrounding bubble context passed in for improved coherence across a page
-- **Text Redrawing** — Redraws translated English text onto the clean canvas using PIL, respecting bounding box coordinates from OCR
-- **Layered UI** — Photoshop-inspired interface built with SvelteKit + Electron, featuring a file explorer, layers panel, translation panel, and a 6-color theme system
-- **SFX Handling** — Sound effects outside bubble regions are identified via DBSCAN and skipped to preserve background artwork
+- **Custom bubble detector.** YOLOv8m-seg fine-tuned on 8,200+ manga images, reaching 0.981 mask mAP50.
+- **Sound effect detection.** A second detector finds text in the artwork, and anything overlapping a bubble is filtered out using the bubble masks.
+- **Two ways to erase text.** Bubbles are filled with their own background colour. Sound effects are inpainted with LaMa and blended so that clean screentone is preserved.
+- **Healing brush in the browser.** Texture extraction and Poisson blending written from scratch in TypeScript, alongside clone, restore and eraser brushes.
+- **Context-aware translation.** Gemini receives the whole page at once and follows a glossary saved with each project.
+- **Typesetting.** Text is sized to fit each bubble, with 14 comic fonts, vertical text, outlines, and dragging to reposition.
+- **Checking and export.** Compare with the original by split screen or onion skin, then export a page or the whole chapter as a ZIP.
 
----
+## How it works
 
-## Speech Bubble Detection Model
+```mermaid
+flowchart LR
+    subgraph app["Editor: SvelteKit, runs in Electron or a browser"]
+        UI[Canvas and panels]
+        HEAL[Healing and clone brushes]
+        TYPE[Typesetting and export]
+    end
 
-The speech bubble detector is a fine-tuned YOLOv8m-seg instance segmentation model, trained on 8,200+ manga images sourced from diverse titles, art styles, and panel layouts.
+    subgraph api["Backend: FastAPI"]
+        DET[Detection]
+        TXT[OCR and translation]
+        INP[Inpainting]
+        WS[(Workspace files)]
+    end
 
-### Evaluation Results
+    UI -->|REST| api
+    UI --- HEAL
+    UI --- TYPE
+    DET --> YOLO[YOLOv8m-seg: bubbles]
+    DET --> TEXT[YOLO12m: text in artwork]
+    TXT --> OCR[MangaOCR]
+    TXT --> GEM[Gemini 2.5 Flash]
+    INP --> FILL[Background fill: bubbles]
+    INP --> LAMA[LaMa: sound effects]
+```
 
-| Metric | Bounding Box | Segmentation Mask |
-|--------|-------------|-------------------|
-| Precision (P) | 0.965 | 0.966 |
-| Recall (R) | 0.971 | 0.977 |
+1. **Detect.** The segmentation model returns a mask for each bubble, which becomes an editable polygon. For sound effects, bubbles are painted white first so the text detector only sees the artwork.
+2. **Read and translate.** Each bubble is masked, cropped and read with MangaOCR, then the page is translated in a single Gemini request.
+3. **Erase.** Each bubble's fill colour is sampled from just inside its outline, which keeps the border intact. Sound effects are inpainted in patches at full resolution.
+4. **Retouch and typeset.** Brush strokes are stored as data rather than pixels, so they can be undone and are replayed at full resolution on export.
+
+## Bubble detection results
+
+Measured on a validation set containing 14,741 bubbles:
+
+| Metric | Bounding box | Segmentation mask |
+|--------|:------------:|:-----------------:|
+| Precision | 0.965 | 0.966 |
+| Recall | 0.971 | 0.977 |
 | mAP50 | 0.980 | 0.981 |
 | mAP50-95 | 0.954 | 0.904 |
 
-**14,741 instances** evaluated across the validation set.
+## Getting started
 
-### What the numbers mean
-
-- **Precision 0.966** — when the model flags a speech bubble, it is correct 96.6% of the time. False positives (misidentifying artwork as a bubble) are extremely rare in practice.
-- **Recall 0.977** — the model successfully captures 97.7% of all speech bubbles on a page, missing practically nothing.
-- **Mask mAP50 0.981** — at a 50% IoU threshold, bubble boundary alignment is near-perfect.
-- **Mask mAP50-95 0.904** — the generated polygon masks track intricate, irregular bubble curves with high geometric precision even at strict IoU thresholds. This is the most meaningful metric for clean text removal.
-
----
-
-## Inpainting Pipeline
-
-The inpainting step converts a raw manga page into a clean canvas ready for translated text, using a detection → mask → fill pipeline.
-
-### How it works
-
-1. The YOLOv8 model runs inference on the page and returns per-bubble segmentation masks
-2. Each mask is optionally eroded inward by a configurable number of pixels (`--erosion`) to preserve bubble border lines
-3. The programmatic processor evaluates each bubble's interior — if the background variance is below a threshold, it white-fills the masked region
-4. Bubbles with complex or textured backgrounds fall through to a generative inpainting engine (Stable Diffusion, planned)
-
-### CLI usage
+You need **Python 3.11 to 3.13**, **Node.js 18+** and a free [Gemini API key](https://aistudio.google.com/apikey), which is only used for translation. A GPU is optional.
 
 ```bash
-# Standard manga page
-python -m inpainting.pipeline --image page.jpg --inpaint-model none --conf 0.5 --erosion 3
-
-# Complex borderless bubble style
-python -m inpainting.pipeline --image page.jpg --inpaint-model none --conf 0.2 --erosion 5
-```
-
-### Parameters
-
-| Parameter | Default | Description |
-|-----------|---------|-------------|
-| `--conf` | 0.5 | Detection confidence threshold. Lower values catch borderless and irregular bubbles. |
-| `--erosion` | 3 | Inward mask erosion in pixels. Prevents fill from eating bubble border lines. |
-| `--inpaint-model` | none | Stable Diffusion model ID or path. Pass `none` to use programmatic white fill only. |
-
----
-
-## Tech Stack
-
-| Layer | Tools |
-|-------|-------|
-| UI | SvelteKit, Tailwind CSS, Bits UI |
-| Desktop Shell | Electron |
-| Backend API | Python, FastAPI |
-| Communication | Fetch, WebSockets |
-| Speech Bubble Detection | YOLOv8m-seg (Ultralytics) |
-| Inpainting | OpenCV, PIL — Stable Diffusion (planned) |
-| OCR | Google Vision API — MangaOCR (planned) |
-| Translation | Google Translate API |
-| Text Grouping | Mask containment + DBSCAN fallback (scikit-learn) |
-| Image Processing | PIL (Pillow), OpenCV |
-
----
-
-## How It Works
-
-### 1. Speech Bubble Detection
-The manga page is passed through the fine-tuned YOLOv8m-seg model, which returns per-instance segmentation masks and bounding boxes for every detected speech bubble.
-
-### 2. Inpainting
-Each bubble mask is eroded inward to preserve border lines, then white-filled to produce a clean canvas. Bubbles with non-white or textured interiors will fall through to Stable Diffusion inpainting (planned).
-
-### 3. OCR and Text Extraction
-The original (pre-inpainted) page is passed to the Google Vision API, which returns bounding box coordinates and raw Japanese text for each detected symbol or word fragment.
-
-### 4. Text Grouping
-Each OCR detection is assigned to a speech bubble by checking whether its center point falls within that bubble's pixel mask. Text that falls outside all bubble masks is clustered using DBSCAN — this catches floating narrative text and SFX, which are flagged and skipped during translation.
-
-### 5. Translation
-Each bubble's concatenated text is sent to the Google Translate API. Surrounding bubble text is passed as context to improve translation coherence across a page.
-
-### 6. Text Redrawing
-Translated English text is redrawn onto the clean canvas using PIL, positioned within the original bubble bounding box with font sizing adjusted to fit.
-
----
-
-## Roadmap
-
-### Speech Bubble Detection
-- [x] Fine-tune YOLOv8m-seg on 8,200+ manga images
-- [x] Achieve 0.981 mask mAP50 and 0.904 mask mAP50-95
-- [ ] Expand dataset with webtoon and colored manga styles
-- [ ] Evaluate YOLOv8l-seg for marginal accuracy gains on irregular bubbles
-
-### Inpainting
-- [x] Programmatic white-fill with border erosion and variance threshold
-- [x] Variable `--conf` and `--erosion` CLI tuning per page
-- [x] Detection → mask → inpainting pipeline
-- [ ] Stable Diffusion inpainting for complex and textured backgrounds
-
-### OCR
-- [ ] Replace Google Vision API with MangaOCR (free, offline, manga-specific)
-- [ ] Evaluate EasyOCR as an alternative backend
-
-### Text Grouping
-- [x] Mask containment as primary grouping method
-- [x] DBSCAN as fallback for floating text and SFX
-- [ ] SFX auto-detection and skip logic
-
-### Translation
-- [ ] Rework translation pipeline to consume new mask-based bubble grouping
-- [ ] Support DeepL as an alternative translation backend
-- [ ] Character metadata system — associate bubbles with specific characters for richer context
-- [ ] Evaluate manga-specific fine-tuned translation models
-
-### Redrawing
-- [ ] Automatic text wrapping and font size scaling relative to bubble size
-- [ ] Bold and stylized text detection for emphasis preservation
-
-### UI
-- [ ] Dark mode
-- [ ] Per-page translation progress in status bar
-- [ ] Manual correction layer for missed or incorrect bubbles
-- [ ] Export pipeline
-
----
-
-## Getting Started
-
-### Prerequisites
-
-- Node.js 18+
-- Python 3.10+
-- Google Vision API key
-- Google Translate API key
-
-### Installation
-
-```bash
-# Clone the repository
 git clone https://github.com/hackermen0/Manga-Translation-Tool.git
 cd Manga-Translation-Tool
 
-# Install frontend dependencies
+# Backend
+python -m venv .venv
+source .venv/bin/activate            # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+python Backend/download_models.py    # fetches any missing model weights
+cp .env.example .env                 # then add your GEMINI_API_KEY
+
+# Frontend
 cd Frontend
 npm install
-
-# Install backend dependencies
-cd ../Backend
-pip install -r requirements.txt
 ```
 
-### Running the App
+Start the two halves in separate terminals:
 
 ```bash
-# Start the Python backend
-cd Backend
-uvicorn main:app --reload
+# Terminal 1, with the virtual environment active
+cd Backend/Server
+uvicorn main:app --port 8000
 
-# Start the Electron frontend (in a separate terminal)
+# Terminal 2
 cd Frontend
 npm run dev
 ```
 
-### Running the Inpainting Pipeline
+Open <http://localhost:5173/editor> and choose **Upload Image**. MangaOCR downloads its own model the first time you run OCR.
+
+<details>
+<summary><b>Run it as a desktop app</b></summary>
+
+From the repository root, with the virtual environment active:
 
 ```bash
-python -m inpainting.pipeline \
-  --image <PATH_TO_PAGE> \
-  --inpaint-model none \
-  --conf 0.5 \
-  --erosion 3
+npm install
+npm run frontend:build
+npm start          # starts the backend and the Electron window
+```
+</details>
+
+<details>
+<summary><b>Use the pipeline from the command line</b></summary>
+
+```bash
+cd Backend
+
+# Detect and erase bubble text
+python -m inpainting.pipeline --image page.jpg --inpaint-model none
+
+# Detect, erase and OCR
+python pipeline.py --image page.jpg --inpaint-model none --output-dir output
 ```
 
----
+`--conf` sets the detection threshold (default 0.2) and `--border-erosion` controls how far the fill stays from the bubble outline (default 2). To use Stable Diffusion for textured bubbles, install `diffusers` and pass a model ID to `--inpaint-model`.
+</details>
 
-## Project Structure
+### Model weights
+
+| File in `Backend/models/` | Purpose | Source |
+|---|---|---|
+| `speech_bubble_detector.pt` | Bubble segmentation | Trained for this project |
+| `text_detector.onnx` | Text in artwork | [deepghs/AnimeText_yolo](https://huggingface.co/deepghs/AnimeText_yolo) (YOLO12m) |
+| `lama_manga_dynamic.onnx` | Sound effect inpainting | [ogkalu/lama-manga-onnx-dynamic](https://huggingface.co/ogkalu/lama-manga-onnx-dynamic) |
+
+`python Backend/download_models.py --check` verifies the files against their expected checksums.
+
+## Tests
+
+The tests don't need model weights or a GPU, and run on every push.
+
+```bash
+pip install -r Backend/requirements-test.txt && pytest    # from the repository root
+cd Frontend && npm test && npm run check
+```
+
+They cover reading order, separating sound effects from dialogue, inpainting, the healing brush, text fitting and the API workflow.
+
+## Project structure
 
 ```
-Manga-Translation-Tool/
-├── Backend/
-│   ├── inpainting/       # Detection → mask → inpainting pipeline
-│   │   ├── pipeline.py
-│   │   ├── cleaner.py
-│   │   └── processors/
-│   │       ├── programmatic.py
-│   │       └── generative.py
-│   ├── models/           # Trained model weights
-│   └── main.py           # FastAPI entry point
-├── Frontend/             # SvelteKit + Electron desktop app
-├── main.js               # Electron entry point
-├── requirements.txt
-└── package.json
+Backend/
+  Server/                    FastAPI app
+    routers/                 Detection, text, inpainting, page and workspace endpoints
+    services/                Workspace storage and LaMa inpainting
+  speech_bubble_detection/   YOLOv8 bubble segmentation
+  sfx_detection/             Sound effect masks
+  inpainting/  ocr/  translation/
+  pipeline.py                Command-line pipeline
+Frontend/src/lib/
+  components/                Editor interface
+  stores/                    Editor state, undo history and the healing engine
+  export/                    Full-resolution page rendering
+tests/                       Backend tests
+main.js                      Electron entry point
 ```
 
----
+## Known limits and roadmap
 
-## Acknowledgements
+- [ ] Fully erase large, solid lettering drawn over artwork (currently partial, so it needs the brushes)
+- [ ] Split joined bubbles automatically (currently a manual tool)
+- [ ] Filter out background signs that are detected as sound effects
+- [ ] Use reading order when sending bubbles to the translator
+- [ ] Automatic checks for text overflow and missing translations ([ideas](docs/qc-tab-ideas.md))
+- [ ] Train on webtoons and coloured manga
 
-- [Ultralytics YOLOv8](https://github.com/ultralytics/ultralytics) for the segmentation model
-- [Manga109](http://www.manga109.org/) for the training dataset
-- [Google Vision API](https://cloud.google.com/vision) for OCR
-- [Google Translate API](https://cloud.google.com/translate) for translation
-- [BasicCAT](https://www.basiccat.org/) — the closest existing tool in this space, used as a reference for pipeline design
-- [Bits UI](https://www.bits-ui.com/) for headless Svelte components
+## Licence and credits
 
----
+The code is released under the [GNU AGPL v3.0](LICENSE). Models, data, fonts and artwork have their own terms, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-## License
-
-MIT
+Built with [Ultralytics YOLO](https://github.com/ultralytics/ultralytics), [MangaOCR](https://github.com/kha-white/manga-ocr), [LaMa](https://github.com/advimman/lama) and [Bits UI](https://www.bits-ui.com/). The bubble detector was trained using [Manga109-s](http://www.manga109.org/).

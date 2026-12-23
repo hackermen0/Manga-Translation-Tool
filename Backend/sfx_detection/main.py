@@ -1,4 +1,7 @@
 import io
+import sys
+from pathlib import Path
+
 import cv2
 import numpy as np
 from PIL import Image
@@ -7,19 +10,14 @@ from fastapi.responses import StreamingResponse, HTMLResponse
 from fastapi.middleware.cors import CORSMiddleware
 from ultralytics import YOLO
 
-# Paths to the renamed model weights
-BUBBLE_MODEL_PATH = r"C:\Users\KIIT\Documents\Coding Projects\Python projects\On-going Projects\Manga Translation Tool\Backend\models\speech_bubble_detector.pt"
-TEXT_MODEL_PATH = r"C:\Users\KIIT\Documents\Coding Projects\Python projects\On-going Projects\Manga Translation Tool\Backend\models\text_detector.onnx"
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+if str(BACKEND_DIR) not in sys.path:
+    sys.path.append(str(BACKEND_DIR))
 
-# Load models
-try:
-    bubble_model = YOLO(BUBBLE_MODEL_PATH)
-    text_model = YOLO(TEXT_MODEL_PATH, task="detect")
-except Exception as e:
-    print(f"Error loading models from absolute paths: {e}")
-    # Fallback to local paths
-    bubble_model = YOLO("Backend/models/speech_bubble_detector.pt")
-    text_model = YOLO("Backend/models/text_detector.onnx", task="detect")
+from sfx_detection.masker import extract_sfx_mask_and_contours
+
+bubble_model = YOLO(str(BACKEND_DIR / "models" / "speech_bubble_detector.pt"))
+text_model = YOLO(str(BACKEND_DIR / "models" / "text_detector.onnx"), task="detect")
 
 app = FastAPI(
     title="SFX Detection Service",
@@ -100,11 +98,6 @@ async def detect_sfx(
                 yolo_boxes.append([x1, y1, x2, y2])
                 
         # Run local binarization & noise-filtering pipeline
-        import sys
-        from pathlib import Path
-        sys.path.append(str(Path(__file__).resolve().parent.parent))
-        from sfx_detection.masker import extract_sfx_mask_and_contours
-        
         mask_res = extract_sfx_mask_and_contours(
             image_bgr=image_bgr,
             speech_bubble_masks=bubble_masks,
@@ -736,4 +729,4 @@ async def get_gui():
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run("main:app", host="127.0.0.1", port=8001, reload=True)
-
+
