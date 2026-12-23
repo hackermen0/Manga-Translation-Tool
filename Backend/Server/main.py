@@ -19,7 +19,7 @@ from routers.detection import router as detection_router
 from routers.inpainting import router as inpainting_router
 from routers.text import router as text_router
 
-app = FastAPI(title="Manga Translation Engine Hub")
+app = FastAPI(title="Bubblewright API")
 
 app.add_middleware(
     CORSMiddleware,

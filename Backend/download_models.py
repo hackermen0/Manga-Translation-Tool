@@ -18,7 +18,7 @@ from pathlib import Path
 
 MODELS_DIR = Path(__file__).resolve().parent / "models"
 RELEASE_URL = (
-    "https://github.com/hackermen0/Manga-Translation-Tool/releases/download/models-v1"
+    "https://github.com/hackermen0/Bubblewright/releases/download/models-v1"
 )
 
 MODELS = {

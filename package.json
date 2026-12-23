@@ -1,5 +1,5 @@
 {
-  "name": "manga-translation-tool",
+  "name": "bubblewright",
   "main": "main.js",
   "scripts": {
     "dev": "electron .",

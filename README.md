@@ -1,8 +1,10 @@
-# Manga Translation Tool
+# Bubblewright
 
-[![CI](https://github.com/hackermen0/Manga-Translation-Tool/actions/workflows/ci.yml/badge.svg)](https://github.com/hackermen0/Manga-Translation-Tool/actions/workflows/ci.yml)
+[![CI](https://github.com/hackermen0/Bubblewright/actions/workflows/ci.yml/badge.svg)](https://github.com/hackermen0/Bubblewright/actions/workflows/ci.yml)
 
-A desktop editor that takes a raw manga page to a typeset English one. It finds the speech bubbles, reads and translates the Japanese, erases the original lettering and typesets the translation, and lets you correct every step by hand.
+**An AI-assisted studio for translating and typesetting manga.**
+
+Bubblewright turns a raw manga page into a typeset English one. It finds the speech bubbles, reads and translates the Japanese, erases the original lettering and typesets the translation, and lets you correct every step by hand.
 
 ![Detecting, translating, cleaning and typesetting a page](docs/images/demo.gif)
 
@@ -71,8 +73,8 @@ Measured on a validation set containing 14,741 bubbles:
 You need **Python 3.11 to 3.13**, **Node.js 18+** and a free [Gemini API key](https://aistudio.google.com/apikey), which is only used for translation. A GPU is optional.
 
 ```bash
-git clone https://github.com/hackermen0/Manga-Translation-Tool.git
-cd Manga-Translation-Tool
+git clone https://github.com/hackermen0/Bubblewright.git
+cd Bubblewright
 
 # Backend
 python -m venv .venv

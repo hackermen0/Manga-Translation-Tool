@@ -109,7 +109,7 @@
 					Workspace: {editorState.workspaceName}
 				</span>
 			{/if}
-			<div class="text-sm font-medium text-gray-700">Manga Translator Pro</div>
+			<div class="text-sm font-medium text-gray-700">Bubblewright</div>
 		</div>
 	</div>
 </div>

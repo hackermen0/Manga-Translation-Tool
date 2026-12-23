@@ -575,7 +575,7 @@ async def get_gui():
     </div>
 
     <footer>
-        Manga Translation Tool SFX Detector &copy; 2026
+        Bubblewright SFX Detector &copy; 2026
     </footer>
 
     <script>
