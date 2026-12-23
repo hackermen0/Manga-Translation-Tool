@@ -6,7 +6,8 @@ from typing import List
 # pyrefly: ignore [missing-import]
 from fastapi import APIRouter, UploadFile, File, HTTPException, Form
 from config import WORKSPACES_DIR
-from models import ReorderRequest
+from models import GlossaryPayload, ReorderRequest
+from services import workspace_store as store
 
 router = APIRouter(prefix="/api/workspace")
 
@@ -78,6 +79,7 @@ async def create_workspace(
     chapter_state = {
         "workspace_id": workspace_id,
         "name": name if name else workspace_id,
+        "glossary": [],
         "pages": [],
     }
 
@@ -85,7 +87,6 @@ async def create_workspace(
         sorted_files = sorted(files, key=lambda f: natural_sort_key(f.filename or ""))
 
         for index, file in enumerate(sorted_files):
-            print(file)
             file_extension = Path(file.filename).suffix
             safe_filename = f"page_{str(index + 1).zfill(2)}{file_extension}"
             save_path = original_dir / safe_filename
@@ -228,3 +229,12 @@ async def delete_page(workspace_id: str, page_id: str):
         raise HTTPException(status_code=500, detail=f"Failed to save updated workspace state: {str(e)}")
 
     return {"status": "success", "message": f"Page {page_id} deleted successfully."}
+
+
+@router.put("/{workspace_id}/glossary")
+async def update_glossary(workspace_id: str, payload: GlossaryPayload):
+    """Replaces the terms the translator must follow for this project."""
+    state = store.load_state(workspace_id)
+    state["glossary"] = [entry.model_dump() for entry in payload.glossary]
+    store.save_state(workspace_id, state)
+    return {"status": "success", "glossary": state["glossary"]}

@@ -1,6 +1,6 @@
-import type { MangaBubble, RedrawingStroke } from './EditorTypes';
+import { BACKEND_URL } from '$lib/config';
+import type { GlossaryTerm, MangaBubble, RedrawingStroke } from './EditorTypes';
 
-const BACKEND_URL = "http://127.0.0.1:8000";
 
 /**
  * Reorders the pages in a workspace on the backend.
@@ -79,6 +79,21 @@ export async function apiRunTranslation(workspaceId: string, pageId: string): Pr
     if (!response.ok) {
         const errData = await response.json().catch(() => ({}));
         throw new Error(errData.detail || `Server responded with status ${response.status}`);
+    }
+    return response.json();
+}
+
+/**
+ * Replaces the workspace's translation glossary.
+ */
+export async function apiSaveGlossary(workspaceId: string, glossary: GlossaryTerm[]): Promise<any> {
+    const response = await fetch(`${BACKEND_URL}/api/workspace/${workspaceId}/glossary`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ glossary })
+    });
+    if (!response.ok) {
+        throw new Error(`Server responded with status ${response.status}`);
     }
     return response.json();
 }
