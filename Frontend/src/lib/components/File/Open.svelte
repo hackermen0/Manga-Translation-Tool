@@ -1,4 +1,5 @@
 <script lang="ts" module>
+	import { BACKEND_URL } from '$lib/config';
 	import type { Component } from 'svelte';
 	import type { IconProps } from '@lucide/svelte';
 
@@ -30,7 +31,6 @@
 	}
 
 	let workspaces = $state<WorkspaceMetadata[]>([]);
-	const BACKEND_URL = 'http://127.0.0.1:8000';
 
 	// Modal state for naming new workspace
 	let showNameModal = $state(false);

@@ -1,9 +1,9 @@
 <script lang="ts">
+	import { BACKEND_URL } from '$lib/config';
 	import { Filmstrip, Topbar, Bottombar, Canvas, RSidebar, historyManager } from '$lib';
 	import { editorState } from '$lib';
 	import { onMount } from 'svelte';
 
-	const BACKEND_URL = "http://127.0.0.1:8000";
 
 	onMount(async () => {
 		if (editorState.workspaceId) return;

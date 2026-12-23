@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { BACKEND_URL } from '$lib/config';
 	import { editorState, historyManager } from '$lib';
 	import type { RedrawingStroke } from '$lib/stores/Editor.svelte';
 
@@ -16,7 +17,6 @@
 	let cursorY = $state(0);
 	let showCursor = $state(false);
 
-	const BACKEND_URL = 'http://127.0.0.1:8000';
 
 	let originalImageUrl = $derived.by(() => {
 		if (!editorState.activePage) return '';
@@ -26,6 +26,7 @@
 	let isDrawingTool = $derived(
 		editorState.activeRedrawingTool === 'eraser' || editorState.activeRedrawingTool === 'restore'
 	);
+	let isActive = $derived(editorState.activeSession === 'redrawing' && isDrawingTool);
 
 	let eraserStrokes = $derived(
 		(editorState.activePage?.redrawingStrokes ?? []).filter(
@@ -65,6 +66,7 @@
 
 	function handlePointerMove(e: PointerEvent) {
 		if (editorState.activeSession === 'redrawing' && isDrawingTool) {
+			showCursor = true;
 			const coords = getIntrinsicCoordinates(e.clientX, e.clientY);
 			cursorX = coords.x;
 			cursorY = coords.y;
@@ -113,11 +115,8 @@
 <svg
 	bind:this={svgElement}
 	viewBox="0 0 {intrinsicWidth} {intrinsicHeight}"
-	class="absolute top-0 left-0 z-40 h-full w-full {editorState.activeSession === 'redrawing' &&
-	isDrawingTool
-		? 'pointer-events-auto'
-		: 'pointer-events-none'}"
-	style="cursor: none;"
+	class="absolute top-0 left-0 h-full w-full {isActive ? 'pointer-events-auto' : 'pointer-events-none'}"
+	style="cursor: none; z-index: {isActive ? 45 : 40};"
 	onpointerdown={handlePointerDown}
 	onpointermove={handlePointerMove}
 	onpointerup={handlePointerUp}

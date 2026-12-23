@@ -200,12 +200,20 @@ secure/
 /Temp
 /Dataset
 /Mangas
-Backend/speech-bubble-detection-test/JSON Datasets/
-Backend/speech-bubble-detection-test/Manga/
-Backend/speech-bubble-detection-test/Masks/
-Backend/speech-bubble-detection-test/Labels/
-Backend/speech-bubble-detection-test/manga_yolo_dataset/
 manga_yolo_dataset.zip
-Backend/server/workspaces/
-tests/
-models/
+
+# Retired experiments: removed from the repo, but local datasets may remain on disk
+/Backend/Translation-Pipeline/
+/Backend/speech-bubble-detection-old/
+/Backend/speech-bubble-detection-test/
+
+# Generated at runtime
+/Backend/Server/workspaces/
+/Backend/output/
+/output/
+
+# Local scratch tests that need the model weights (the CI suite lives in /tests)
+/Backend/tests/
+
+# Model weights: fetched by Backend/download_models.py
+/Backend/models/*

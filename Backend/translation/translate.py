@@ -18,6 +18,32 @@ except ImportError:
 dotenv.load_dotenv()
 
 
+def build_system_prompt(glossary: list[dict[str, str]] | None = None) -> str:
+    """Build the translation instructions, including any project glossary terms."""
+    guidelines = [
+        "Maintain the natural flow, emotional intensity, and character voices of the scene.",
+        "Resolve missing pronouns by analyzing the reading sequence flow.",
+        "Keep translations concise so they fit comfortably inside bubble boundaries.",
+        "The input is a JSON array of objects, each containing a 'ja_text' field.",
+        "You must return a JSON array where each object retains its 'bubble_id', and you add a new 'en_text' field containing the English translation.",
+        "Return ONLY valid JSON array. Do not add markdown code blocks (```json) or prose.",
+    ]
+    if glossary:
+        terms = {entry["source"]: entry["target"] for entry in glossary}
+        guidelines.insert(
+            3,
+            "STRICTLY adhere to this terminology glossary mapping: "
+            + json.dumps(terms, ensure_ascii=False),
+        )
+
+    return (
+        "You are an expert Japanese-to-English manga scanlation translator.\n"
+        "Translate the provided list of sequential speech bubble texts.\n\n"
+        "Guidelines:\n"
+        + "\n".join(f"{i}. {text}" for i, text in enumerate(guidelines, start=1))
+    )
+
+
 class MangaTranslationEngine:
     def __init__(self, model_name: str = "gemini-2.5-flash"):
         """
@@ -34,31 +60,13 @@ class MangaTranslationEngine:
 
         self.client = genai.Client(api_key=api_key)
         self.model_name = model_name
-        GLOSSARY = {
-            "達坂さん": "Aisaka-san",
-            "逢坂さん": "Aisaka-san",
-            "高須君": "Takasu-kun",
-            "竜児": "Ryuuji",
-        }
-
-        self.system_prompt = (
-            "You are an expert Japanese-to-English manga scanlation translator.\n"
-            "Translate the provided list of sequential speech bubble texts.\n\n"
-            "Guidelines:\n"
-            "1. Maintain the natural flow, emotional intensity, and character voices of the scene.\n"
-            "2. Resolve missing pronouns by analyzing the reading sequence flow.\n"
-            "3. Keep translations concise so they fit comfortably inside bubble boundaries.\n"
-            f"4. STRICTLY adhere to this terminology glossary mapping: {json.dumps(GLOSSARY, ensure_ascii=False)}\n"
-            "5. The input is a JSON array of objects, each containing a 'ja_text' field.\n"
-            "6. You must return a JSON array where each object retains its 'bubble_id', and you add a new 'en_text' field containing the English translation.\n"
-            "7. Return ONLY valid JSON array. Do not add markdown code blocks (```json) or prose."
-        )
 
     def translate_page_bubbles(
         self,
         bubble_metadata: list[dict[str, Any]],
         max_retries: int = 5,
         initial_delay: float = 2.0,
+        glossary: list[dict[str, str]] | None = None,
     ) -> list[dict[str, Any]]:
         """
         Sends sequential bubble data to the Gemini API with automatic exponential backoff
@@ -68,6 +76,7 @@ class MangaTranslationEngine:
             return []
 
         input_data_str = json.dumps(bubble_metadata, ensure_ascii=False, indent=2)
+        system_prompt = build_system_prompt(glossary)
         delay = initial_delay
 
         for attempt in range(max_retries):
@@ -76,7 +85,7 @@ class MangaTranslationEngine:
                     model=self.model_name,
                     contents=input_data_str,
                     config=types.GenerateContentConfig(
-                        system_instruction=self.system_prompt,
+                        system_instruction=system_prompt,
                         response_mime_type="application/json",
                     ),
                 )

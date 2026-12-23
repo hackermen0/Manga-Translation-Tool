@@ -1,0 +1,11 @@
+# Lightweight set for the unit tests: no torch, YOLO or model weights needed.
+# Run with:  pip install -r Backend/requirements-test.txt && pytest
+fastapi==0.115.12
+python-multipart==0.0.20
+pydantic==2.11.4
+python-dotenv==1.1.0
+opencv-python-headless==4.13.0.92
+numpy==2.2.6
+pillow==11.2.1
+httpx==0.28.1
+pytest==8.4.2

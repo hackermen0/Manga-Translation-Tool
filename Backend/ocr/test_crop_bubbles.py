@@ -1,57 +1,40 @@
 #!/usr/bin/env python3
 """
-Test script to demonstrate the crop_bubble functionality.
-This script shows how to use the MangaOCRProcessor to crop bubbles from a manga page.
+Runs MangaOCR over the bubbles listed in a *_bubble_metadata.json file.
+
+    python Backend/ocr/test_crop_bubbles.py --image page.jpg --metadata page_bubble_metadata.json
 """
 
-from PIL import Image
-from manga_ocr import MangaOcr
-import cv2
+import argparse
 import json
+from pathlib import Path
+
+from manga_ocr import MangaOcr
+from PIL import Image
 
 
 def main():
-    processor = MangaOcr()
-
-    with open(
-        r"C:\Users\KIIT\Documents\Coding Projects\Python projects\On-going Projects\Manga Translation Tool\Backend\output\069_bubble_metadata.json",
-        "r",
-        encoding="utf-8",
-    ) as f:
-        bubble_metadata = json.load(f)
-
-    print(bubble_metadata)
-
-    original_image = Image.open(
-        r"C:\Users\KIIT\Documents\Coding Projects\Python projects\On-going Projects\Manga Translation Tool\Backend\translation-pipeline\raw\069.jpg"
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--image", required=True, type=Path)
+    parser.add_argument("--metadata", required=True, type=Path)
+    parser.add_argument(
+        "--output", type=Path, help="Defaults to <metadata>_ocr.json next to the input."
     )
+    args = parser.parse_args()
+    output = args.output or args.metadata.with_name(f"{args.metadata.stem}_ocr.json")
 
-    updated_data = []
+    bubbles = json.loads(args.metadata.read_text(encoding="utf-8"))
+    page = Image.open(args.image)
+    ocr = MangaOcr()
 
-    for data in bubble_metadata:
-        bbox_data = data["bbox"]
+    for bubble in bubbles:
+        box = bubble["bbox"]
+        crop = page.crop((box["x1"], box["y1"], box["x2"], box["y2"]))
+        bubble["original_text"] = ocr(crop)
+        print(bubble["bubble_id"], bubble["original_text"])
 
-        x1 = bbox_data["x1"]
-        x2 = bbox_data["x2"]
-        y1 = bbox_data["y1"]
-        y2 = bbox_data["y2"]
-
-        cropped_image = original_image.crop((x1, y1, x2, y2))
-
-        ocr_string = processor(cropped_image)
-
-        data["original_text"] = ocr_string
-
-        print(data)
-
-        updated_data.append(data)
-
-    with open(
-        r"C:\Users\KIIT\Documents\Coding Projects\Python projects\On-going Projects\Manga Translation Tool\Backend\output\069_bubble_metadata_new.json",
-        "w",
-        # encoding="utf-8",
-    ) as f:
-        json.dump(updated_data, f)
+    output.write_text(json.dumps(bubbles, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"Saved {output}")
 
 
 if __name__ == "__main__":

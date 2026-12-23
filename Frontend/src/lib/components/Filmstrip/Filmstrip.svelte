@@ -1,4 +1,5 @@
 <script lang="ts" module>
+    import { BACKEND_URL } from '$lib/config';
     import { PointerSensor, type SensorDescriptor, type PointerSensorOptions, type DropAnimation, defaultDropAnimationSideEffects } from '@dnd-kit-svelte/core';
     
     const sensors: SensorDescriptor<PointerSensorOptions>[] = [
@@ -32,7 +33,6 @@
     import FilmstripThumb from './FilmstripThumb.svelte';
     import { editorState } from '$lib/stores/Editor.svelte';
 
-    const BACKEND_URL = "http://127.0.0.1:8000";
 
     let pages = $derived(editorState.pages);
     let activeId = $state<string | null>(null);

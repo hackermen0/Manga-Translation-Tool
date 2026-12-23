@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Hand, Eraser, Undo2, History, Bandage } from '@lucide/svelte';
+	import { Hand, Eraser, Undo2, History, Bandage, Stamp } from '@lucide/svelte';
 	import { editorState } from '$lib/stores/Editor.svelte';
 
 	const presetColors = [
@@ -62,6 +62,16 @@
 			title="Heal Tool (Smart Patch — Ctrl+Click to set source)"
 		>
 			<Bandage class="h-5 w-5" />
+		</button>
+
+		<button
+			onclick={() => editorState.setRedrawingTool('clone')}
+			class="rounded-lg p-2 transition-colors {editorState.activeRedrawingTool === 'clone'
+				? 'bg-purple-100 text-purple-600'
+				: 'text-gray-500 hover:bg-purple-50 hover:text-purple-500'}"
+			title="Clone Stamp Tool (Alt+Click to set source)"
+		>
+			<Stamp class="h-5 w-5" />
 		</button>
 
 		<div class="mx-1 my-auto h-6 w-px bg-gray-300"></div>
@@ -150,6 +160,37 @@
 						onclick={() => { editorState.healSourceMode = 'auto'; editorState.healSourceAnchor = null; }}
 						class="text-xs text-gray-400 hover:text-gray-600 transition-colors"
 						title="Reset to auto mode"
+					>
+						✕
+					</button>
+				{/if}
+			</div>
+		{/if}
+
+		{#if editorState.activeRedrawingTool === 'clone'}
+			<div class="mx-1 my-auto h-6 w-px bg-gray-300"></div>
+
+			<div class="flex items-center gap-1.5 px-1">
+				<label class="flex items-center gap-1.5 cursor-pointer text-xs font-semibold text-gray-600">
+					<input
+						type="checkbox"
+						bind:checked={editorState.cloneAligned}
+						class="rounded border-gray-300 text-purple-600 focus:ring-purple-500"
+					/>
+					Aligned
+				</label>
+				<span
+					class="rounded-full px-2 py-0.5 text-xs font-semibold {editorState.cloneSource
+						? 'bg-purple-100 text-purple-700'
+						: 'bg-gray-100 text-gray-700'}"
+				>
+					{editorState.cloneSource ? 'Source Set' : 'Alt+Click Source'}
+				</span>
+				{#if editorState.cloneSource}
+					<button
+						onclick={() => { editorState.cloneSource = null; editorState.initialCloneSource = null; editorState.cloneDelta = null; }}
+						class="text-xs text-gray-400 hover:text-gray-600 transition-colors"
+						title="Reset clone source"
 					>
 						✕
 					</button>
