@@ -217,3 +217,6 @@ manga_yolo_dataset.zip
 
 # Model weights: fetched by Backend/download_models.py
 /Backend/models/*
+
+# Raw screen recordings
+/videos/

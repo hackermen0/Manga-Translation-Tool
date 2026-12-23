@@ -8,11 +8,11 @@ Bubblewright turns a raw manga page into a typeset English one. It finds the spe
 
 ![Detecting, translating, cleaning and typesetting a page](docs/images/demo.gif)
 
-**Before and after** (automatic output, no manual edits):
+**Before and after** (detected, translated and cleaned by the app, with the lettering adjusted by hand):
 
-![The original Japanese page next to the translated page](docs/images/before-after.png)
+![The original Japanese page next to the translated page](docs/images/before-after.jpg)
 
-<sub>Artwork: *Give My Regards to Black Jack* by SHUHO SATO (ブラックジャックによろしく　佐藤秀峰), used under the author's [free-use terms](https://densho810.com/free/).</sub>
+<sub>Artwork: [*Pepper&Carrot*](https://www.peppercarrot.com), episode 35, by David Revoy. Japanese translation by guruguru. Licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); translated into English here with Bubblewright.</sub>
 
 ## Highlights
 
@@ -23,6 +23,8 @@ Bubblewright turns a raw manga page into a typeset English one. It finds the spe
 - **Context-aware translation.** Gemini receives the whole page at once and follows a glossary saved with each project.
 - **Typesetting.** Text is sized to fit each bubble, with 14 comic fonts, vertical text, outlines, and dragging to reposition.
 - **Checking and export.** Compare with the original by split screen or onion skin, then export a page or the whole chapter as a ZIP.
+
+![The typesetting tab, with the page strip on the left and lettering controls on the right](docs/images/editor.png)
 
 ## How it works
 

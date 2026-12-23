@@ -20,7 +20,7 @@ The bubble detector was trained using the Manga109-s dataset. The dataset may no
 
 ## Demo artwork
 
-The images in `docs/images/` show *Give My Regards to Black Jack* by SHUHO SATO (ブラックジャックによろしく　佐藤秀峰), downloaded from [densho810.com](https://densho810.com/free/). Its terms allow copying and adaptation, including commercially, with the title and author credited.
+The images in `docs/images/` show pages from [*Pepper&Carrot*](https://www.peppercarrot.com) episodes 26, 34 and 35 by David Revoy, in the Japanese translation by guruguru. They are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The Japanese lettering was replaced with an English translation made in Bubblewright, and the images were cropped and resized.
 
 ## Fonts
 
