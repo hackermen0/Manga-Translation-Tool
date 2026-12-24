@@ -15,7 +15,9 @@
 	} from '@lucide/svelte';
 	import { Button, editorState, historyManager } from '$lib';
 	import { DEFAULT_TYPESET_STYLE } from '$lib/stores/Editor.svelte';
+	import { withLookOf } from '$lib/sfx/style';
 	import { Separator } from 'bits-ui';
+	import SfxStyleSection from './SfxStyleSection.svelte';
 	let fontOptions = $state([
 		{
 			label: 'CC Wild Words',
@@ -336,6 +338,8 @@
 					></textarea>
 				</div>
 				<Separator.Root orientation="horizontal" class="h-[2px] w-full shrink-0 bg-gray-200" />
+				<SfxStyleSection />
+				<Separator.Root orientation="horizontal" class="h-[2px] w-full shrink-0 bg-gray-200" />
 				<!-- Font Family -->
 				<div class="flex flex-col gap-2 px-1">
 					<div class="flex items-center justify-between">
@@ -399,6 +403,8 @@
 						</div>
 					{/if}
 				</div>
+				<!-- Sound effects take these from their own style -->
+				{#if !typeset.sfx}
 				<!-- Font Size + Auto-Fit -->
 				<div class="flex flex-col gap-2 px-1">
 					<div class="flex items-center justify-between">
@@ -824,6 +830,7 @@
 						class="accent-accent w-full"
 					/>
 				</div>
+				{/if}
 				<Separator.Root orientation="horizontal" class="h-[2px] w-full shrink-0 bg-gray-200" />
 				<!-- Position Offset -->
 				<div class="flex flex-col gap-2 px-1">
@@ -891,14 +898,18 @@
 								historyManager.recordState(editorState.activePageId!);
 								const currentStyle = activeBubble.typeset || DEFAULT_TYPESET_STYLE;
 								for (const b of editorState.activePage.bubbles) {
-									b.typeset = { ...currentStyle };
+									// Bubbles and sound effects don't take each other's style.
+									if (!currentStyle.sfx !== !b.typeset?.sfx) continue;
+									b.typeset = currentStyle.sfx
+										? withLookOf(b.typeset!, currentStyle)
+										: { ...currentStyle };
 								}
 								editorState.saveTypesetting();
 							}
 						}}
 						disabled={totalBubbles === 0}
 					>
-						<p>Apply Style to All</p>
+						<p>{typeset.sfx ? 'Apply Look to All Sound Effects' : 'Apply Style to All'}</p>
 					</Button>
 					<Button
 						class="w-full"

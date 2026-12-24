@@ -22,8 +22,10 @@ import {
     apiSaveRedrawingStrokes,
     apiRunInpainting,
     apiRunSFXInpainting,
-    apiSaveTypesetting
+    apiSaveTypesetting,
+    apiMeasureSfx
 } from './EditorApi';
+import { matchedTypeset } from '$lib/sfx/style';
 
 class EditorState {
     activeSession = $state('detection');
@@ -42,9 +44,10 @@ class EditorState {
     isProcessing = $state<boolean>(false);
     isOcrProcessing = $state<boolean>(false);
     isTranslating = $state<boolean>(false);
+    isMatchingSfx = $state<boolean>(false);
     pages = $state<MangaPage[]>([]);
 
-    activeDetectionTool = $state<'edit' | 'drag' | 'create' | 'delete'>('edit');
+    activeDetectionTool = $state<'edit' | 'drag' | 'create' | 'create-sfx' | 'delete'>('edit');
     activeRedrawingTool = $state<'pan' | 'eraser' | 'restore' | 'heal' | 'clone'>('pan');
     healBrushHardness = $state(0.75);
     healSourceMode = $state<'auto' | 'manual'>('auto');
@@ -83,7 +86,7 @@ class EditorState {
         }
     }
 
-    setDetectionTool(tool: 'edit' | 'drag' | 'create' | 'delete') {
+    setDetectionTool(tool: 'edit' | 'drag' | 'create' | 'create-sfx' | 'delete') {
         this.activeDetectionTool = tool;
     }
 
@@ -236,23 +239,20 @@ class EditorState {
     }
 
     async detectBubbles() {
-        if (!this.workspaceId || !this.activePageId) return;
-        historyManager.recordState(this.activePageId);
+        // Kept for the whole request: another page may be open when it returns.
+        const page = this.activePage;
+        if (!this.workspaceId || !page) return;
+        historyManager.recordState(page.pageId);
 
         this.isProcessing = true;
 
         try {
-            const data = await apiDetectBubbles(this.workspaceId, this.activePageId);
+            const data = await apiDetectBubbles(this.workspaceId, page.pageId);
             if (data.status === 'success') {
-                const page = this.activePage;
-                if (page) {
-                    page.bubbles = data.bubbles;
-                    page.detected = true;
-                    if (page.bubbles.length > 0) {
-                        this.activeBubbleId = page.bubbles[0].id;
-                    } else {
-                        this.activeBubbleId = null;
-                    }
+                page.bubbles = data.bubbles;
+                page.detected = true;
+                if (page.pageId === this.activePageId) {
+                    this.activeBubbleId = page.bubbles[0]?.id ?? null;
                 }
             }
         } catch (error) {
@@ -264,23 +264,20 @@ class EditorState {
     }
 
     async detectSFX() {
-        if (!this.workspaceId || !this.activePageId) return;
-        historyManager.recordState(this.activePageId);
+        // Kept for the whole request: another page may be open when it returns.
+        const page = this.activePage;
+        if (!this.workspaceId || !page) return;
+        historyManager.recordState(page.pageId);
 
         this.isProcessing = true;
 
         try {
-            const data = await apiDetectSFX(this.workspaceId, this.activePageId);
+            const data = await apiDetectSFX(this.workspaceId, page.pageId);
             if (data.status === 'success') {
-                const page = this.activePage;
-                if (page) {
-                    page.bubbles = data.bubbles;
-                    page.detected = true;
-                    if (page.bubbles.length > 0) {
-                        this.activeBubbleId = page.bubbles[0].id;
-                    } else {
-                        this.activeBubbleId = null;
-                    }
+                page.bubbles = data.bubbles;
+                page.detected = true;
+                if (page.pageId === this.activePageId) {
+                    this.activeBubbleId = page.bubbles[0]?.id ?? null;
                 }
             }
         } catch (error) {
@@ -292,26 +289,25 @@ class EditorState {
     }
 
     async runOcr() {
-        if (!this.workspaceId || !this.activePageId) return;
-        historyManager.recordState(this.activePageId);
+        // Kept for the whole request: another page may be open when it returns.
+        const page = this.activePage;
+        if (!this.workspaceId || !page) return;
+        historyManager.recordState(page.pageId);
 
         this.isOcrProcessing = true;
 
         try {
-            const data = await apiRunOcr(this.workspaceId, this.activePageId);
+            const data = await apiRunOcr(this.workspaceId, page.pageId);
             if (data.status === 'success') {
-                const page = this.activePage;
-                if (page) {
-                    page.bubbles = data.bubbles;
-                    if (page.bubbles.length > 0 && this.activeBubbleId === null) {
-                        this.activeBubbleId = page.bubbles[0].id;
-                    }
+                page.bubbles = data.bubbles;
+                if (page.pageId === this.activePageId && this.activeBubbleId === null) {
+                    this.activeBubbleId = page.bubbles[0]?.id ?? null;
                 }
 
                 const hasJaText = data.bubbles?.some((b: any) => b.ja_text?.trim());
                 if (hasJaText) {
                     this.isOcrProcessing = false;
-                    await this.runTranslation();
+                    await this.runTranslation(page);
                     return;
                 }
             }
@@ -323,19 +319,16 @@ class EditorState {
         }
     }
 
-    async runTranslation() {
-        if (!this.workspaceId || !this.activePageId || !this.activePage) return;
-        historyManager.recordState(this.activePageId);
+    async runTranslation(page: MangaPage | undefined = this.activePage) {
+        if (!this.workspaceId || !page) return;
+        historyManager.recordState(page.pageId);
 
         this.isTranslating = true;
 
         try {
-            const data = await apiRunTranslation(this.workspaceId, this.activePageId);
+            const data = await apiRunTranslation(this.workspaceId, page.pageId);
             if (data.status === 'success') {
-                const page = this.activePage;
-                if (page) {
-                    page.bubbles = data.bubbles;
-                }
+                page.bubbles = data.bubbles;
             }
         } catch (error) {
             console.error("Translation failed:", error);
@@ -365,18 +358,17 @@ class EditorState {
     }
 
     async runInpainting(borderErosion: number = 2) {
-        if (!this.workspaceId || !this.activePageId || !this.activePage) return;
-        historyManager.recordState(this.activePageId);
+        // Kept for the whole request: another page may be open when it returns.
+        const page = this.activePage;
+        if (!this.workspaceId || !page) return;
+        historyManager.recordState(page.pageId);
 
         this.isProcessing = true;
 
         try {
-            const data = await apiRunInpainting(this.workspaceId, this.activePageId, this.activePage.bubbles, borderErosion);
+            const data = await apiRunInpainting(this.workspaceId, page.pageId, page.bubbles, borderErosion);
             if (data.status === 'success') {
-                const page = this.activePage;
-                if (page) {
-                    page.inpaintedUrl = data.inpainted_url + "?t=" + Date.now();
-                }
+                page.inpaintedUrl = data.inpainted_url + "?t=" + Date.now();
             }
         } catch (error) {
             console.error("Inpainting failed:", error);
@@ -387,17 +379,21 @@ class EditorState {
     }
 
     async runSFXInpainting(borderErosion: number = 2) {
-        if (!this.workspaceId || !this.activePageId || !this.activePage) return;
-        historyManager.recordState(this.activePageId);
+        // Kept for the whole request: another page may be open when it returns.
+        const page = this.activePage;
+        if (!this.workspaceId || !page) return;
+        historyManager.recordState(page.pageId);
 
         this.isProcessing = true;
 
         try {
-            const data = await apiRunSFXInpainting(this.workspaceId, this.activePageId, this.activePage.bubbles, borderErosion);
+            const data = await apiRunSFXInpainting(this.workspaceId, page.pageId, page.bubbles, borderErosion);
             if (data.status === 'success') {
-                const page = this.activePage;
-                if (page) {
-                    page.inpaintedUrl = data.inpainted_url + "?t=" + Date.now();
+                page.inpaintedUrl = data.inpainted_url + "?t=" + Date.now();
+                // Found by the server when the page had no sound effects marked yet.
+                page.bubbles.push(...(data.found_sfx ?? []));
+                if (!page.bubbles.some((b) => b.is_sfx)) {
+                    alert("No sound effects were found on this page. To clear some anyway, draw around it with the SFX / Text pen in the Detection tab, then use Auto Clear SFX again.");
                 }
             }
         } catch (error) {
@@ -417,6 +413,45 @@ class EditorState {
                 bubble.typeset = { ...DEFAULT_TYPESET_STYLE };
             }
         }
+    }
+
+    /**
+     * Letters sound effects in the style of the original. Those that turn out to be
+     * captions get plain text, unless `asked` says the user wants this one lettered.
+     */
+    async matchSfx(ids: number[], asked: boolean = false) {
+        // Kept for the whole request: another page may be open when it returns.
+        const page = this.activePage;
+        if (!this.workspaceId || !page || this.isMatchingSfx) return;
+        const workspaceId = this.workspaceId;
+        this.isMatchingSfx = true;
+
+        try {
+            const bubbles = page.bubbles.filter((b) => ids.includes(b.id));
+            const measured = await apiMeasureSfx(workspaceId, page.pageId, bubbles);
+            historyManager.recordState(page.pageId);
+            for (const result of measured) {
+                const bubble = page.bubbles.find((b) => b.id === result.id);
+                if (bubble) bubble.typeset = matchedTypeset(bubble, result, asked);
+            }
+            await apiSaveTypesetting(workspaceId, page.pageId, page.bubbles);
+        } catch (error) {
+            console.error("Matching sound effects failed:", error);
+            alert("Failed to match the sound effects. Is your FastAPI server running?");
+        } finally {
+            this.isMatchingSfx = false;
+        }
+    }
+
+    /** Says whether a region is a sound effect; if not, it goes back to plain text. */
+    markAsSfx(id: number, isSfx: boolean) {
+        const page = this.activePage;
+        const bubble = page?.bubbles.find((b) => b.id === id);
+        if (!page || !bubble) return;
+        historyManager.recordState(page.pageId);
+        bubble.is_sfx = isSfx;
+        if (!isSfx && bubble.typeset) bubble.typeset.sfx = null;
+        this.saveBubbles();
     }
 
     async saveTypesetting() {

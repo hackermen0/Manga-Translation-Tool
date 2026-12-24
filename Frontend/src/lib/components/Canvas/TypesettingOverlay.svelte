@@ -2,6 +2,7 @@
 	import { editorState, historyManager } from '$lib';
 	import { DEFAULT_TYPESET_STYLE } from '$lib/stores/Editor.svelte';
 	import { autoFitFontSize } from '$lib/export/textLayout';
+	import { renderSfx } from '$lib/sfx/renderSfx';
 	import type { TypesetStyle, MangaBubble } from '$lib/stores/Editor.svelte';
 	let { intrinsicWidth, intrinsicHeight, interactive = true } = $props<{
 		intrinsicWidth: number;
@@ -27,6 +28,12 @@
 	function fitFontSize(bubble: MangaBubble, width: number, height: number, style: TypesetStyle) {
 		fontsVersion;
 		return autoFitFontSize(bubble.en_text, width, height, style);
+	}
+
+	function drawSfx(bubble: MangaBubble) {
+		fontsVersion;
+		const sfx = renderSfx(bubble);
+		return sfx && { ...sfx, url: sfx.canvas.toDataURL() };
 	}
 
 	// Compute bounding box from polygon points
@@ -339,7 +346,28 @@
 					}}
 				></polygon>
 				<!-- Text rendered inside the bubble via foreignObject -->
-				{#if bubble.en_text?.trim()}
+				{#if bubble.en_text?.trim() && style.sfx}
+					{@const sfx = drawSfx(bubble)}
+					{#if sfx}
+						<image
+							href={sfx.url}
+							x={sfx.x + (style.offsetX ?? 0)}
+							y={sfx.y + (style.offsetY ?? 0)}
+							width={sfx.width}
+							height={sfx.height}
+							style="cursor: {interactive && editorState.activeTypesettingTool === 'drag' ? 'move' : 'pointer'};"
+							class={interactive ? 'pointer-events-auto' : 'pointer-events-none'}
+							onpointerdown={interactive ? (e) => handleTextPointerDown(e, bubble.id) : null}
+							ondblclick={interactive ? (e) => handleBubbleDblClick(e, bubble.id) : null}
+							onpointerenter={() => {
+								if (interactive) hoveredBubbleId = bubble.id;
+							}}
+							onpointerleave={() => {
+								if (interactive) hoveredBubbleId = null;
+							}}
+						></image>
+					{/if}
+				{:else if bubble.en_text?.trim()}
 					<foreignObject 
 						x={bbox.x + (style.offsetX ?? 0)} 
 						y={bbox.y + (style.offsetY ?? 0)} 

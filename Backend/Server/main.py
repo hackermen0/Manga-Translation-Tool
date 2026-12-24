@@ -18,6 +18,7 @@ from routers.page import router as page_router
 from routers.detection import router as detection_router
 from routers.inpainting import router as inpainting_router
 from routers.text import router as text_router
+from routers.sfx import router as sfx_router
 
 app = FastAPI(title="Bubblewright API")
 
@@ -58,6 +59,7 @@ app.include_router(workspace_router)
 app.include_router(page_router)
 app.include_router(detection_router)
 app.include_router(inpainting_router)
+app.include_router(sfx_router)
 app.include_router(text_router)
 
 if __name__ == "__main__":

@@ -1,120 +1,106 @@
 """Erasing the original lettering from bubbles and artwork."""
 
+import asyncio
+
 # pyrefly: ignore [missing-import]
 import cv2
 # pyrefly: ignore [missing-import]
-import numpy as np
-# pyrefly: ignore [missing-import]
 from fastapi import APIRouter, HTTPException
+# pyrefly: ignore [missing-import]
+from fastapi.concurrency import run_in_threadpool
 
 import dependencies
 from models import BubbleUpdateModel, InpaintPayload
 from services import workspace_store as store
+from services.page_eraser import erase_page, polygon_region
+from services.sfx_finder import find_page_sfx
 
 router = APIRouter(prefix="/api/workspace")
 
-
-def bubble_to_mask(
-    bubble: BubbleUpdateModel, height: int, width: int, border_erosion: int
-) -> dict | None:
-    """Rasterise an edited bubble polygon, or None if it lies off the page."""
-    points = np.array([[pt.x, pt.y] for pt in bubble.points], dtype=np.int32)
-    x, y, box_w, box_h = cv2.boundingRect(points)
-    x1, y1 = max(0, x), max(0, y)
-    x2, y2 = min(width, x + box_w), min(height, y + box_h)
-    if x2 <= x1 or y2 <= y1:
-        return None
-
-    mask = np.zeros((height, width), dtype=np.uint8)
-    cv2.fillPoly(mask, [points], 255)
-    if border_erosion > 0:
-        # Shrink the mask so the fill does not eat into the bubble outline.
-        kernel = np.ones((5, 5), np.uint8)
-        mask = cv2.dilate(mask, kernel, iterations=1)
-        mask = cv2.erode(mask, kernel, iterations=border_erosion)
-
-    return {
-        "bubble_id": bubble.id,
-        "bbox": {"x1": int(x1), "y1": int(y1), "x2": int(x2), "y2": int(y2)},
-        "mask": mask,
-        "area_px": int((mask > 0).sum()),
-    }
-
-
-def _save_inpainted(workspace_id, state, page, payload: InpaintPayload, image) -> dict:
-    path = store.inpainted_image_path(workspace_id, page)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    cv2.imwrite(str(path), image)
-
-    url = f"/workspaces/{workspace_id}/inpainted/{path.name}"
-    page["inpainted_url"] = url
-    page["bubbles"] = [b.model_dump() for b in payload.bubbles]
-    store.save_state(workspace_id, state)
-    return {"status": "success", "inpainted_url": url}
+# One page at a time: each run uses every core, and must see the steps before it.
+_running = asyncio.Lock()
 
 
 @router.post("/{workspace_id}/page/{page_id}/inpaint")
 async def run_page_inpaint(workspace_id: str, page_id: str, payload: InpaintPayload):
-    state, page = store.load_page(workspace_id, page_id)
+    _, page = store.load_page(workspace_id, page_id)
     if not page.get("detected", False):
         raise HTTPException(
             status_code=400, detail="Speech bubble detection must be run before inpainting."
         )
-
-    image_path = store.original_image_path(workspace_id, page)
-    if not image_path.exists():
-        raise HTTPException(status_code=404, detail="Original image not found.")
-    image = cv2.imread(str(image_path))
-    if image is None:
-        raise HTTPException(status_code=500, detail="Failed to load image.")
-    height, width = image.shape[:2]
-
-    masks = [
-        bubble_to_mask(b, height, width, payload.border_erosion)
-        for b in payload.bubbles
-        if b.points and not b.is_sfx
-    ]
-
-    try:
-        cleaned = dependencies.get_manga_cleaner().generate_clean_page(
-            str(image_path), [m for m in masks if m is not None]
-        )
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Inpainting failed: {str(e)}")
-    return _save_inpainted(workspace_id, state, page, payload, cleaned)
+    return await _clean_page(workspace_id, page_id, payload, "bubbles")
 
 
 @router.post("/{workspace_id}/page/{page_id}/inpaint-sfx")
 async def run_page_sfx_inpaint(workspace_id: str, page_id: str, payload: InpaintPayload):
-    from services.sfx_inpainting import erase_sfx
+    return await _clean_page(workspace_id, page_id, payload, "sfx")
 
-    state, page = store.load_page(workspace_id, page_id)
-    image_path = store.original_image_path(workspace_id, page)
-    if not image_path.exists():
-        raise HTTPException(status_code=404, detail="Original image not found.")
 
-    # Build on top of the cleaned bubbles when that step has already run.
-    cleaned_path = store.inpainted_image_path(workspace_id, page)
-    image = cv2.imread(str(cleaned_path if cleaned_path.exists() else image_path))
-    if image is None:
-        raise HTTPException(status_code=500, detail="Failed to load image.")
+async def _clean_page(
+    workspace_id: str, page_id: str, payload: InpaintPayload, step: str
+) -> dict:
+    """Run a step ("bubbles" or "sfx") along with those already done on the page.
 
-    try:
-        session = dependencies.get_lama_session()
-    except Exception as e:
-        raise HTTPException(
-            status_code=500, detail=f"Failed to load LaMa ONNX model session: {str(e)}"
-        )
+    The page is always redrawn from its original, so the order of the steps
+    and repeating them make no difference. Sound effects are looked for first if
+    the page has none marked, or only ones drawn by hand; the new ones are returned as "found_sfx".
+    """
+    async with _running:
+        state, page = store.load_page(workspace_id, page_id)
+        image_path = store.original_image_path(workspace_id, page)
+        if not image_path.exists():
+            raise HTTPException(status_code=404, detail="Original image not found.")
+        steps = {**_steps_done(page), step: True}
+        page["bubbles"] = [b.model_dump() for b in payload.bubbles]
+        store.save_state(workspace_id, state)
 
-    regions = [
-        [{"x": float(pt.x), "y": float(pt.y)} for pt in b.points]
-        for b in payload.bubbles
-        if b.points and b.is_sfx
+        found: list[dict] = []
+        try:
+            marked = any(b.is_sfx for b in payload.bubbles)
+            if step == "sfx" and not (marked and page.get("sfx_searched", True)):
+                found = await run_in_threadpool(_find_sfx, str(image_path), payload)
+                payload.bubbles += [BubbleUpdateModel(**b) for b in found]
+            image = await run_in_threadpool(_erase, str(image_path), payload, steps)
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Inpainting failed: {str(e)}")
+
+        # Read again: this or another page may have been edited in the meantime.
+        state, page = store.load_page(workspace_id, page_id)
+        path = store.inpainted_image_path(workspace_id, page)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if not cv2.imwrite(str(path), image):
+            raise HTTPException(status_code=500, detail="Could not save the cleaned page.")
+        page["inpainted_url"] = f"/workspaces/{workspace_id}/inpainted/{path.name}"
+        page["cleaned"] = steps
+        if step == "sfx":
+            page["sfx_searched"] = True
+        page["bubbles"] += found
+        store.save_state(workspace_id, state)
+        return {"status": "success", "inpainted_url": page["inpainted_url"], "found_sfx": found}
+
+
+def _steps_done(page: dict) -> dict:
+    """Pages cleaned before steps were recorded count as having bubbles cleaned."""
+    return page.get("cleaned") or {"bubbles": bool(page.get("inpainted_url")), "sfx": False}
+
+
+def _find_sfx(image_path: str, payload: InpaintPayload) -> list[dict]:
+    outlines = [[(p.x, p.y) for p in b.points] for b in payload.bubbles]
+    first_id = max((b.id for b in payload.bubbles), default=0) + 1
+    return [
+        BubbleUpdateModel(id=first_id + i, points=points, is_sfx=True).model_dump()
+        for i, points in enumerate(find_page_sfx(image_path, outlines))
     ]
-    try:
-        image = erase_sfx(image, regions, session)
-    except Exception as e:
-        raise HTTPException(
-            status_code=500, detail=f"Inference error during SFX inpainting: {str(e)}"
-        )
-    return _save_inpainted(workspace_id, state, page, payload, image)
+
+
+def _erase(image_path: str, payload: InpaintPayload, steps: dict):
+    image = cv2.imread(image_path)
+    if image is None:
+        raise ValueError("the original image could not be read")
+    regions = [
+        polygon_region([(p.x, p.y) for p in b.points], image.shape, b.is_sfx, payload.border_erosion)
+        for b in payload.bubbles
+    ]
+    return erase_page(
+        image, [r for r in regions if r is not None], dependencies.get_lama_session, **steps
+    )

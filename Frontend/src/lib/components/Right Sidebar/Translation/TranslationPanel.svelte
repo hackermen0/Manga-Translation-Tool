@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SfxSwitch from '../SfxSwitch.svelte';
 	import { Languages, Scan, ChevronRight, ChevronLeft, Loader2, ScanText } from '@lucide/svelte';
 	import { Button, GlossaryButton, editorState, historyManager } from '$lib';
 	import { Separator } from 'bits-ui';
@@ -192,7 +193,10 @@
 			</div>
 
 			<div class="flex flex-col gap-2 px-1">
-				<p class="text-sm font-semibold text-black">Original Text (JA)</p>
+				<div class="flex items-center justify-between">
+					<p class="text-sm font-semibold text-black">Original Text (JA)</p>
+					<SfxSwitch />
+				</div>
 				{#if editorState.activePage && activeBubbleIndex >= 0}
 					<textarea
 						bind:value={editorState.activePage.bubbles[activeBubbleIndex].ja_text}

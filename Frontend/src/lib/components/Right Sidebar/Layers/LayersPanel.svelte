@@ -36,12 +36,13 @@
 	import type { DragStartEvent, DragEndEvent } from '@dnd-kit-svelte/core';
 	import { SortableContext, arrayMove } from '@dnd-kit-svelte/sortable';
 	import LayerCard from './LayerCard.svelte';
-	import { layerStateManager } from '$lib';
+	import { editorState, layerStateManager } from '$lib';
 	import { Layers, Plus, Pencil } from '@lucide/svelte';
 	import { onMount } from 'svelte';
 
 	onMount(() => {
-		if (layerStateManager.layerList.length === 0) {
+		// An open workspace gets its layers from the canvas
+		if (!editorState.workspaceId && layerStateManager.layerList.length === 0) {
 			layerStateManager.addLayer('Original Image', 'image');
 			layerStateManager.addLayer('Text Layer', 'drawing');
 			layerStateManager.addLayer('Redrawing Layer', 'drawing');

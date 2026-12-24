@@ -1,6 +1,7 @@
 /** Composites a page (background, redrawing strokes, lettering) at full resolution. */
 import { BACKEND_URL } from '$lib/config';
 import { DEFAULT_TYPESET_STYLE, type MangaPage } from '$lib/stores/EditorTypes';
+import { renderSfx } from '$lib/sfx/renderSfx';
 import { drawStrokes } from './strokes';
 import { autoFitFontSize, getBBox, getTextLayout } from './textLayout';
 
@@ -89,6 +90,21 @@ function drawLettering(ctx: CanvasRenderingContext2D, page: MangaPage) {
 			const style = bubble.typeset ?? DEFAULT_TYPESET_STYLE;
 			const bbox = getBBox(bubble.points);
 			if (bbox.width <= 0 || bbox.height <= 0) continue;
+
+			if (style.sfx) {
+				const sfx = renderSfx(bubble);
+				if (sfx) {
+					ctx.imageSmoothingQuality = 'high';
+					ctx.drawImage(
+						sfx.canvas,
+						sfx.x + (style.offsetX ?? 0),
+						sfx.y + (style.offsetY ?? 0),
+						sfx.width,
+						sfx.height
+					);
+				}
+				continue;
+			}
 
 			const computedFontSize = style.autoFit
 				? autoFitFontSize(bubble.en_text, bbox.width, bbox.height, style)

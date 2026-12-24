@@ -45,13 +45,6 @@ def get_ocr_processor():
 
 
 @lru_cache(maxsize=None)
-def get_manga_cleaner():
-    from inpainting.cleaner import HybridMangaCleaner
-
-    return HybridMangaCleaner(generative_model_id_or_path=None)
-
-
-@lru_cache(maxsize=None)
 def get_manga_translator():
     from translation.translate import MangaTranslationEngine
 

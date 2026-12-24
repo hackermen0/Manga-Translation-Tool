@@ -9,6 +9,29 @@ class PointModel(BaseModel):
     y: float
 
 
+class SfxSpinePointModel(PointModel):
+    size: float
+
+
+class SfxStyleModel(BaseModel):
+    """How a sound effect is drawn; see SfxStyle in the editor's EditorTypes.ts."""
+
+    fill: str = "solid"
+    tone: float = 0
+    dotPitch: float = 0
+    outline: float = 0
+    edge: float = 2
+    stroke: float = 6
+    roughness: float = 0
+    tilt: float = 0
+    vertical: bool = True
+    spine: List[SfxSpinePointModel] = []
+    arrange: str | None = "auto"
+    scale: float | None = 1
+    turn: float | None = 0
+    curve: float | None = 0
+
+
 class TypesetStyleModel(BaseModel):
     fontSize: float = 16
     fontFamily: str = "Bangers"
@@ -25,6 +48,7 @@ class TypesetStyleModel(BaseModel):
     outline: bool | None = False
     outlineColor: str | None = "#ffffff"
     outlineWidth: float | None = 2.0
+    sfx: SfxStyleModel | None = None
 
 
 class BubbleUpdateModel(BaseModel):

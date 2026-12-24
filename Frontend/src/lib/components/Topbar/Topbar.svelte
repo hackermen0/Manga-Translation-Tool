@@ -109,7 +109,7 @@
 					Workspace: {editorState.workspaceName}
 				</span>
 			{/if}
-			<div class="text-sm font-medium text-gray-700">Bubblewright</div>
+			<a href="/" title="Back to the start screen" class="text-sm font-medium text-gray-700 hover:underline">Bubblewright</a>
 		</div>
 	</div>
 </div>

@@ -23,7 +23,7 @@ def natural_sort_key(s: str) -> list:
 async def list_workspaces():
     """
     Lists all available workspaces on disk and returns their metadata
-    (id, name, pages count, updated_at).
+    (id, name, pages count, first page image, updated_at).
     """
     workspaces = []
     if not WORKSPACES_DIR.exists():
@@ -38,12 +38,14 @@ async def list_workspaces():
                         data = json.load(f)
 
                     mtime = state_file.stat().st_mtime
+                    pages = data.get("pages", [])
 
                     workspaces.append(
                         {
                             "workspace_id": data.get("workspace_id", path.name),
                             "name": data.get("name", data.get("workspace_id", path.name)),
-                            "pages_count": len(data.get("pages", [])),
+                            "pages_count": len(pages),
+                            "cover_url": pages[0].get("original_url") if pages else None,
                             "updated_at": mtime,
                         }
                     )

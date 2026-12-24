@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import time
+from pathlib import Path
 from typing import Any
 import dotenv
 
@@ -15,10 +16,15 @@ except ImportError:
     types = None
     APIError = Exception
 
-dotenv.load_dotenv()
+# Paths are given outright because dotenv only looks in the current folder and up
+# when the server runs with --reload. The nearest file wins.
+for _folder in Path(__file__).resolve().parents[:3]:
+    dotenv.load_dotenv(_folder / ".env")
 
 
-def build_system_prompt(glossary: list[dict[str, str]] | None = None) -> str:
+def build_system_prompt(
+    glossary: list[dict[str, str]] | None = None, has_sfx: bool = False
+) -> str:
     """Build the translation instructions, including any project glossary terms."""
     guidelines = [
         "Maintain the natural flow, emotional intensity, and character voices of the scene.",
@@ -28,6 +34,16 @@ def build_system_prompt(glossary: list[dict[str, str]] | None = None) -> str:
         "You must return a JSON array where each object retains its 'bubble_id', and you add a new 'en_text' field containing the English translation.",
         "Return ONLY valid JSON array. Do not add markdown code blocks (```json) or prose.",
     ]
+    if has_sfx:
+        guidelines.insert(
+            3,
+            "Entries with 'is_sfx' set to true are lettered in the artwork, outside speech bubbles. "
+            "For a sound effect, give the short English sound or action word an English comic would "
+            "letter there, one word where possible: ビクッ is FLINCH, ドキドキ is BA-DUMP, じーっ is "
+            "STARE. If the text is instead a thought, an aside or a caption, translate it in full "
+            "like any other line. The Japanese was read automatically and may be wrong; if it makes "
+            "no sense, choose the sound that fits the lines around it.",
+        )
     if glossary:
         terms = {entry["source"]: entry["target"] for entry in glossary}
         guidelines.insert(
@@ -76,7 +92,9 @@ class MangaTranslationEngine:
             return []
 
         input_data_str = json.dumps(bubble_metadata, ensure_ascii=False, indent=2)
-        system_prompt = build_system_prompt(glossary)
+        system_prompt = build_system_prompt(
+            glossary, has_sfx=any(b.get("is_sfx") for b in bubble_metadata)
+        )
         delay = initial_delay
 
         for attempt in range(max_retries):

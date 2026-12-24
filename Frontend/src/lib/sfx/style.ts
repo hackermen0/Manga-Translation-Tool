@@ -1,0 +1,74 @@
+/** Choosing and changing how a sound effect is lettered. */
+import {
+	DEFAULT_TYPESET_STYLE,
+	type MangaBubble,
+	type SfxStyle,
+	type TypesetStyle
+} from '$lib/stores/EditorTypes';
+
+/** What the server measured for one sound effect. */
+export interface MeasuredSfx {
+	id: number;
+	/** A caption is ordinary text set over the artwork. */
+	kind: 'sfx' | 'caption';
+	confident: boolean;
+	style: SfxStyle;
+}
+
+export type SfxFill = 'black' | 'dots' | 'grey' | 'white';
+
+/** Fonts for sound effects, by the thickness of their strokes. */
+export function pickSfxFont(style: SfxStyle): string {
+	const size = letterSize(style);
+	const weight = style.stroke / size;
+	if (style.fill === 'solid' && weight < 0.1) return 'Kid Kosmic';
+	// Outlined letters need thick strokes, or there is no room for their fill.
+	if (style.fill !== 'solid') return 'Komika Axis';
+	if (style.roughness > 0.35) return 'Damn Noisy Kids';
+	return 'Badaboom BB';
+}
+
+function letterSize(style: SfxStyle): number {
+	return Math.max(...style.spine.map((p) => p.size), 1);
+}
+
+export function currentFill(style: SfxStyle): SfxFill {
+	if (style.fill === 'solid') return 'black';
+	if (style.fill === 'hollow') return 'white';
+	return style.dotPitch > 0 ? 'dots' : 'grey';
+}
+
+/** The changes that give a style another fill, with an outline where it needs one. */
+export function withFill(style: SfxStyle, fill: SfxFill): Partial<SfxStyle> {
+	if (fill === 'black') return { fill: 'solid', tone: 0 };
+	const outline = style.outline || Math.round(Math.max(1.5, 0.05 * letterSize(style)) * 2) / 2;
+	if (fill === 'white') return { fill: 'hollow', tone: 255, outline };
+	const tone = style.fill === 'tone' ? style.tone : 170;
+	return { fill: 'tone', tone, outline, dotPitch: fill === 'dots' ? style.dotPitch || 4 : 0 };
+}
+
+/**
+ * The typesetting that matches a measured sound effect. Captions get plain text
+ * with a white border, unless the user asked for this one in particular.
+ */
+export function matchedTypeset(
+	bubble: MangaBubble,
+	measured: MeasuredSfx,
+	asked: boolean
+): TypesetStyle {
+	const typeset = { ...(bubble.typeset ?? DEFAULT_TYPESET_STYLE) };
+	if (measured.kind === 'caption' && !asked) {
+		return { ...typeset, sfx: null, outline: true, outlineColor: '#ffffff' };
+	}
+	return { ...typeset, sfx: measured.style, fontFamily: pickSfxFont(measured.style) };
+}
+
+/** One sound effect's look on another, which keeps its own place and shape. */
+export function withLookOf(typeset: TypesetStyle, source: TypesetStyle): TypesetStyle {
+	const { fill, tone, dotPitch, outline, edge, roughness } = source.sfx!;
+	return {
+		...typeset,
+		fontFamily: source.fontFamily,
+		sfx: { ...typeset.sfx!, fill, tone, dotPitch, outline, edge, roughness }
+	};
+}

@@ -3,6 +3,39 @@ export interface Point {
     y: number;
 }
 
+/** A point on the line the letters are set along, with the letters' size there. */
+export interface SfxSpinePoint {
+    x: number;
+    y: number;
+    size: number;
+}
+
+/** How a sound effect is drawn, as measured from the Japanese one. Lengths in page pixels. */
+export interface SfxStyle {
+    fill: 'solid' | 'tone' | 'hollow';
+    /** Grey of the fill, 0 black to 255 white. */
+    tone: number;
+    /** Distance between screentone dots, 0 for an even grey. */
+    dotPitch: number;
+    outline: number;
+    /** Width of the white band around the letters. */
+    edge: number;
+    stroke: number;
+    /** 0 clean to 1 ragged. */
+    roughness: number;
+    /** Degrees, clockwise. */
+    tilt: number;
+    vertical: boolean;
+    /** Relative to the top left of the region's bounding box. */
+    spine: SfxSpinePoint[];
+    arrange?: 'auto' | 'stacked' | 'rotated' | 'across';
+    scale?: number;
+    /** Extra degrees the whole word is turned by, clockwise. */
+    turn?: number;
+    /** Bend of the word, from -1 to 1; above 0 the ends of a level word drop. */
+    curve?: number;
+}
+
 export interface TypesetStyle {
     fontSize: number;
     fontFamily: string;
@@ -19,6 +52,8 @@ export interface TypesetStyle {
     outline?: boolean;
     outlineColor?: string;
     outlineWidth?: number;
+    /** Set for sound effects lettered in the style of the original. */
+    sfx?: SfxStyle | null;
 }
 
 export const DEFAULT_TYPESET_STYLE: TypesetStyle = {

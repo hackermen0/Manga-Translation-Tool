@@ -18,6 +18,12 @@
 
 	let svgElement: SVGSVGElement;
 
+	// One pen draws speech bubbles, the other text outside them; both work the same.
+	let drawsSfx = $derived(editorState.activeDetectionTool === 'create-sfx');
+	let isDrawing = $derived(
+		editorState.activeSession === 'detection' &&
+			(drawsSfx || editorState.activeDetectionTool === 'create')
+	);
 	let draftPoints = $state<{ x: number; y: number }[]>([]);
 
 	function getIntrinsicCoordinates(clientX: number, clientY: number) {
@@ -37,19 +43,13 @@
 	}
 
 	function handleSvgClick(e: MouseEvent) {
-		if (editorState.activeSession !== 'detection' || editorState.activeDetectionTool !== 'create')
-			return;
+		if (!isDrawing) return;
 		const coords = getIntrinsicCoordinates(e.clientX, e.clientY);
 		draftPoints = [...draftPoints, coords];
 	}
 
 	function handleSvgDoubleClick(e: MouseEvent) {
-		if (
-			editorState.activeSession !== 'detection' ||
-			editorState.activeDetectionTool !== 'create' ||
-			draftPoints.length < 3
-		)
-			return;
+		if (!isDrawing || draftPoints.length < 3) return;
 
 		historyManager.recordState(editorState.activePageId!);
 		const newId = Math.max(0, ...editorState.activePage!.bubbles.map((b) => b.id)) + 1;
@@ -57,8 +57,10 @@
 			id: newId,
 			points: [...draftPoints],
 			ja_text: '',
-			en_text: ''
+			en_text: '',
+			is_sfx: drawsSfx
 		});
+		editorState.activeBubbleId = newId;
 
 		draftPoints = [];
 		editorState.saveBubbles();
@@ -182,11 +184,11 @@
 	onclick={handleSvgClick}
 	ondblclick={handleSvgDoubleClick}
 >
-	{#if editorState.activeSession === 'detection' && editorState.activeDetectionTool === 'create' && draftPoints.length > 0}
+	{#if isDrawing && draftPoints.length > 0}
 		<polyline
 			points={draftPoints.map((p) => `${p.x},${p.y}`).join(' ')}
-			fill="rgba(255, 183, 150, 0.4)"
-			stroke="#22c55e"
+			fill={drawsSfx ? 'rgba(59, 130, 246, 0.15)' : 'rgba(255, 183, 150, 0.4)'}
+			stroke={drawsSfx ? '#3b82f6' : '#22c55e'}
 			stroke-width={intrinsicWidth * 0.0025}
 			stroke-dasharray="4"
 		></polyline>
@@ -196,7 +198,7 @@
 				cy={point.y}
 				r={intrinsicWidth * 0.004}
 				fill="white"
-				stroke="#22c55e"
+				stroke={drawsSfx ? '#3b82f6' : '#22c55e'}
 				stroke-width="2"
 			></circle>
 		{/each}

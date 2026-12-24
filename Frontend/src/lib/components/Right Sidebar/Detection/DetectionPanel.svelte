@@ -2,6 +2,7 @@
 	import { ScanText, Loader2, Sparkles, Hand, Trash2, Pencil, Plus } from '@lucide/svelte';
 	import { Button, editorState } from '$lib';
 	import { Separator } from 'bits-ui';
+	import SfxSwitch from '../SfxSwitch.svelte';
 
 	let bubbles = $derived(editorState.activePage?.bubbles || []);
 	let totalBubbles = $derived(bubbles.length);
@@ -80,6 +81,12 @@
 				<span class="font-medium text-gray-500">Total Bubbles:</span>
 				<span class="font-semibold text-black">{totalBubbles}</span>
 			</div>
+			{#if bubbles.some((b) => b.id === editorState.activeBubbleId)}
+				<div class="flex justify-between">
+					<span class="font-medium text-gray-500">Selected:</span>
+					<SfxSwitch />
+				</div>
+			{/if}
 		</div>
 	</div>
 </div>

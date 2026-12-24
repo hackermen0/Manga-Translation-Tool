@@ -210,6 +210,7 @@ manga_yolo_dataset.zip
 # Generated at runtime
 /Backend/Server/workspaces/
 /Backend/output/
+/Backend/evaluation/
 /output/
 
 # Local scratch tests that need the model weights (the CI suite lives in /tests)

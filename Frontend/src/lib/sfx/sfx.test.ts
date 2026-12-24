@@ -1,0 +1,156 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_TYPESET_STYLE, type MangaBubble, type SfxStyle } from '$lib/stores/EditorTypes';
+import { layoutSfx, type Letter } from './layout';
+import { paintSfx, type Shape } from './paint';
+import { currentFill, matchedTypeset, withFill, withLookOf } from './style';
+
+const STYLE: SfxStyle = {
+	fill: 'solid',
+	tone: 0,
+	dotPitch: 0,
+	outline: 0,
+	edge: 2,
+	stroke: 6,
+	roughness: 0,
+	tilt: 0,
+	vertical: true,
+	spine: [
+		{ x: 20, y: 0, size: 40 },
+		{ x: 20, y: 200, size: 40 }
+	]
+};
+const word = (text: string): Letter[] => [...text].map((char) => ({ char, ratio: 0.8 }));
+
+describe('layoutSfx', () => {
+	it.each(['stacked', 'rotated'] as const)('keeps %s letters in the original area, in order', (arrange) => {
+		const placed = layoutSfx(word('GULP'), { ...STYLE, arrange }, 1);
+		expect(placed.map((p) => p.char).join('')).toBe('GULP');
+		for (const [i, p] of placed.entries()) {
+			const [across, down] = arrange === 'stacked' ? [p.width, p.height] : [p.height, p.width];
+			expect(p.x - across / 2).toBeGreaterThanOrEqual(-0.01);
+			expect(p.x + across / 2).toBeLessThanOrEqual(40.01);
+			expect(p.y - down / 2).toBeGreaterThanOrEqual(-0.01);
+			expect(p.y + down / 2).toBeLessThanOrEqual(200.01);
+			if (i) expect(p.y).toBeGreaterThan(placed[i - 1].y);
+		}
+	});
+
+	it('makes letters smaller where the original gets smaller, and follows its slant', () => {
+		const spine = [
+			{ x: 0, y: 0, size: 60 },
+			{ x: 80, y: 200, size: 20 }
+		];
+		const placed = layoutSfx(word('GULP'), { ...STYLE, spine, arrange: 'stacked' }, 1);
+		expect(placed[0].height).toBeGreaterThan(1.5 * placed[3].height);
+		expect(placed[3].x).toBeGreaterThan(placed[0].x + 40);
+	});
+
+	it('leaves short words upright and turns long ones in a narrow space', () => {
+		const turned = (text: string) => Math.abs(layoutSfx(word(text), STYLE, 1)[0].angle) > 1;
+		expect(turned('GULP')).toBe(false);
+		expect(turned('KERRRRPLUNKKK')).toBe(true);
+	});
+
+	it('is the same every time for one sound effect, and scales on request', () => {
+		expect(layoutSfx(word('GULP'), STYLE, 7)).toEqual(layoutSfx(word('GULP'), STYLE, 7));
+		const height = (scale: number) => layoutSfx(word('GULP'), { ...STYLE, scale }, 7)[0].height;
+		expect(height(1.5)).toBeCloseTo(1.5 * height(1));
+	});
+});
+
+describe('tilt and curve', () => {
+	const level = { ...STYLE, arrange: 'across' as const };
+	const middle = (letters: { x: number; y: number }[]) =>
+		(['x', 'y'] as const).map((k) => letters.reduce((s, p) => s + p[k], 0) / letters.length);
+
+	it('turns every arrangement around its middle', () => {
+		for (const arrange of ['stacked', 'across', 'rotated'] as const) {
+			const plain = layoutSfx(word('GULP'), { ...STYLE, arrange }, 1);
+			const turned = layoutSfx(word('GULP'), { ...STYLE, arrange, turn: 30 }, 1);
+			expect(turned[0].angle - plain[0].angle).toBeCloseTo(Math.PI / 6);
+			expect(middle(turned)[0]).toBeCloseTo(middle(plain)[0]);
+			expect(middle(turned)[1]).toBeCloseTo(middle(plain)[1]);
+		}
+	});
+
+	it('bows a level word into an arch, and back the other way', () => {
+		const arch = layoutSfx(word('CRASH'), { ...level, curve: 0.5 }, 1);
+		expect(arch[0].y).toBeGreaterThan(arch[2].y);
+		expect(arch[0].angle).toBeLessThan(arch[4].angle);
+		const bowl = layoutSfx(word('CRASH'), { ...level, curve: -0.5 }, 1);
+		expect(bowl[0].y).toBeLessThan(bowl[2].y);
+	});
+
+	it('leaves a single letter where it is', () => {
+		expect(layoutSfx(word('A'), { ...level, curve: 1 }, 1)).toEqual(layoutSfx(word('A'), level, 1));
+	});
+});
+
+describe('choosing a style', () => {
+	const bubble: MangaBubble = { id: 1, points: [], ja_text: '', en_text: '', is_sfx: true };
+	const measured = (kind: 'sfx' | 'caption') => ({ id: 1, kind, confident: true, style: STYLE });
+
+	it('gives every fill what it needs to show', () => {
+		for (const fill of ['black', 'dots', 'grey', 'white'] as const) {
+			const style = { ...STYLE, ...withFill(STYLE, fill) };
+			expect(currentFill(style)).toBe(fill);
+			if (fill !== 'black') expect(style.outline).toBeGreaterThan(0);
+		}
+	});
+
+	it('letters sound effects, but captions only when asked, and keeps their place', () => {
+		const moved = { ...bubble, typeset: { ...DEFAULT_TYPESET_STYLE, offsetX: 9 } };
+		expect(matchedTypeset(moved, measured('sfx'), false)).toMatchObject({ sfx: STYLE, offsetX: 9 });
+		expect(matchedTypeset(bubble, measured('caption'), false)).toMatchObject({ sfx: null, outline: true });
+		expect(matchedTypeset(bubble, measured('caption'), true).sfx).toEqual(STYLE);
+	});
+
+	it('copies the look without the place or shape', () => {
+		const own = { ...DEFAULT_TYPESET_STYLE, offsetX: 5, sfx: { ...STYLE, tilt: 9 } };
+		const source = { ...DEFAULT_TYPESET_STYLE, fontFamily: 'X', sfx: { ...STYLE, edge: 7, spine: [] } };
+		const copied = withLookOf(own, source);
+		expect(copied).toMatchObject({ offsetX: 5, fontFamily: 'X', sfx: { edge: 7, tilt: 9 } });
+		expect(copied.sfx!.spine).toEqual(STYLE.spine);
+	});
+});
+
+/** A 20 px wide bar in the middle of a 60 px square. */
+function bar(): Shape {
+	const cover = Float32Array.from({ length: 3600 }, (_, i) =>
+		i % 60 >= 20 && i % 60 < 40 && i >= 600 && i < 3000 ? 1 : 0
+	);
+	return { width: 60, height: 60, cover };
+}
+
+describe('paintSfx', () => {
+	const at = (style: Partial<SfxStyle>) => {
+		const pixels = paintSfx(bar(), { ...STYLE, ...style }, 1, 1);
+		return (x: number) => [pixels[(30 * 60 + x) * 4], pixels[(30 * 60 + x) * 4 + 3]];
+	};
+
+	it('draws solid letters with a white edge of the given width', () => {
+		const pixel = at({ edge: 4 });
+		expect(pixel(30)).toEqual([0, 255]);
+		expect(pixel(42)).toEqual([255, 255]);
+		expect(pixel(46)[1]).toBe(0);
+	});
+
+	it('keeps hollow letters white inside a dark outline', () => {
+		const pixel = at({ fill: 'hollow', tone: 255, outline: 3 });
+		expect(pixel(21)[0]).toBe(0);
+		expect(pixel(30)[0]).toBe(255);
+	});
+
+	it('gives screentone the darkness of the original', () => {
+		const pixels = paintSfx(bar(), { ...STYLE, fill: 'tone', tone: 190, dotPitch: 4, outline: 2 }, 1, 1);
+		const inner: number[] = [];
+		for (let y = 14; y < 46; y++) for (let x = 24; x < 36; x++) inner.push(pixels[(y * 60 + x) * 4]);
+		const mean = inner.reduce((sum, v) => sum + v, 0) / inner.length;
+		expect(Math.abs(mean - 190)).toBeLessThan(20);
+		expect(Math.min(...inner)).toBeLessThan(100);
+	});
+
+	it('still shows the fill when the outline is wider than the strokes', () => {
+		expect(at({ fill: 'hollow', tone: 255, outline: 15 })(30)[0]).toBe(255);
+	});
+});

@@ -21,7 +21,9 @@
 	let scrollContainer: HTMLDivElement | undefined = $state();
 	let containerWidth = $state(0);
 	let containerHeight = $state(0);
+	let pageElement: HTMLDivElement | undefined = $state();
 	let isPanning = false;
+	let wheelPoint: { x: number; y: number } | null = null;
 
 	$effect(() => {
 		const activePage = editorState.activePage;
@@ -107,16 +109,17 @@
 	let displayWidth = $derived(canvasDimensions.width * baseScale * (zoomState.zoomLevel / 100));
 	let displayHeight = $derived(canvasDimensions.height * baseScale * (zoomState.zoomLevel / 100));
 
-	function handleMouseDown(e: MouseEvent) {
-		const target = e.target as HTMLElement;
-		if (target.closest('svg')) {
-			return;
-		}
-
+	// Caught before the overlays see it, so dragging the page never edits it.
+	function handlePointerDown(e: PointerEvent) {
 		if (e.button === 2 || e.button === 1) {
 			isPanning = true;
-			e.preventDefault();
+			e.stopPropagation();
 		}
+	}
+
+	function handleMouseDown(e: MouseEvent) {
+		// Keep the browser's own middle-button scrolling out of the way.
+		if (e.button === 1) e.preventDefault();
 	}
 
 	function handleMouseMove(e: MouseEvent) {
@@ -129,46 +132,43 @@
 		isPanning = false;
 	}
 
-	async function handleMouseWheel(e: WheelEvent) {
-		if (!scrollContainer) return;
-		if (e.ctrlKey) e.preventDefault();
-
-		const canvasDiv = scrollContainer.firstElementChild as HTMLElement;
-		let anchorX = 0.5;
-		let anchorY = 0.5;
-
-		if (canvasDiv) {
-			const rect = canvasDiv.getBoundingClientRect();
-			anchorX = (e.clientX - rect.left) / rect.width;
-			anchorY = (e.clientY - rect.top) / rect.height;
-		}
-
-		const zoomStep = 5;
+	function handleMouseWheel(e: WheelEvent) {
+		e.preventDefault(); // the wheel zooms; it must not scroll as well
+		if (e.deltaY === 0) return;
+		wheelPoint = { x: e.clientX, y: e.clientY };
 		if (e.deltaY < 0) {
-			zoomState.zoomIn(zoomStep);
+			zoomState.zoomIn(5);
 		} else {
-			zoomState.zoomOut(zoomStep);
-		}
-
-		await tick();
-
-		if (
-			scrollContainer.scrollWidth > scrollContainer.clientWidth ||
-			scrollContainer.scrollHeight > scrollContainer.clientHeight
-		) {
-			const newRect = canvasDiv.getBoundingClientRect();
-			const containerRect = scrollContainer.getBoundingClientRect();
-
-			const mouseXInContainer = e.clientX - containerRect.left;
-			const mouseYInContainer = e.clientY - containerRect.top;
-
-			const newPointX = anchorX * newRect.width;
-			const newPointY = anchorY * newRect.height;
-
-			scrollContainer.scrollLeft = newPointX - mouseXInContainer;
-			scrollContainer.scrollTop = newPointY - mouseYInContainer;
+			zoomState.zoomOut(5);
 		}
 	}
+
+	// Zooming keeps the point under the mouse in place, or the middle of the
+	// view when it comes from the zoom buttons.
+	$effect.pre(() => {
+		zoomState.zoomLevel;
+		untrack(() => {
+			const container = scrollContainer;
+			const page = pageElement;
+			if (!container || !page) return;
+
+			const view = container.getBoundingClientRect();
+			const point = wheelPoint ?? {
+				x: view.left + view.width / 2,
+				y: view.top + view.height / 2
+			};
+			wheelPoint = null;
+			const before = page.getBoundingClientRect();
+			const anchorX = (point.x - before.left) / before.width;
+			const anchorY = (point.y - before.top) / before.height;
+
+			tick().then(() => {
+				const after = page.getBoundingClientRect();
+				container.scrollLeft += after.left + anchorX * after.width - point.x;
+				container.scrollTop += after.top + anchorY * after.height - point.y;
+			});
+		});
+	});
 
 	function handleContextMenu(e: MouseEvent) {
 		e.preventDefault();
@@ -225,27 +225,31 @@
 			bind:clientWidth={containerWidth}
 			bind:clientHeight={containerHeight}
 			class="relative flex h-full w-full flex-1 cursor-grab overflow-auto active:cursor-grabbing"
+			onpointerdowncapture={handlePointerDown}
 			onmousedown={handleMouseDown}
 			oncontextmenu={handleContextMenu}
 			onwheel={handleMouseWheel}
 		>
 			<div
-				class="relative m-auto flex-shrink-0 bg-white shadow-lg transition-all duration-75 ease-out"
+				bind:this={pageElement}
+				class="relative m-auto flex-shrink-0 bg-white shadow-lg"
 				style="width: {displayWidth}px; height: {displayHeight}px;"
 			>
 				{#each sortedLayers as layer (layer.id)}
 					{#if layer.visibility && layer.imageID && imageState.images[layer.imageID]}
+						{@const image = imageState.images[layer.imageID]}
+						<!-- Sized as a share of the page, so it zooms along with the overlays. -->
 						<img
-							src={imageState.images[layer.imageID].imageURL}
+							src={image.imageURL}
 							alt={layer.name}
 							draggable="false"
-							class="absolute top-1/2 left-1/2 max-h-full max-w-full object-contain"
+							class="absolute top-1/2 left-1/2 max-w-none"
 							style="
                                     transform: translate(-50%, -50%);
                                     opacity: {layer.opacity / 100}; 
                                     pointer-events: {layer.locked ? 'none' : 'auto'};
-                                    width: auto; 
-                                    height: auto;
+                                    width: {(100 * image.width) / canvasDimensions.width}%;
+                                    height: {(100 * image.height) / canvasDimensions.height}%;
                                 "
 						/>
 					{/if}

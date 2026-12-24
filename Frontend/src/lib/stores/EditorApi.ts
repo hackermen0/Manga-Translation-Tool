@@ -1,6 +1,56 @@
 import { BACKEND_URL } from '$lib/config';
 import type { GlossaryTerm, MangaBubble, RedrawingStroke } from './EditorTypes';
+import type { MeasuredSfx } from '$lib/sfx/style';
 
+
+export interface WorkspaceMetadata {
+    workspace_id: string;
+    name: string;
+    pages_count: number;
+    cover_url: string | null;
+    /** Unix timestamp in seconds. */
+    updated_at: number;
+}
+
+/**
+ * Lists the saved workspaces, most recently edited first.
+ */
+export async function apiListWorkspaces(): Promise<WorkspaceMetadata[]> {
+    const response = await fetch(`${BACKEND_URL}/api/workspace`);
+    if (!response.ok) {
+        throw new Error(`Server responded with status ${response.status}`);
+    }
+    return (await response.json()).workspaces ?? [];
+}
+
+/**
+ * Loads a saved workspace, ready for `editorState.initWorkspace`.
+ */
+export async function apiLoadWorkspace(workspaceId: string): Promise<any> {
+    const response = await fetch(`${BACKEND_URL}/api/workspace/${workspaceId}`);
+    if (!response.ok) {
+        throw new Error(`Server responded with status ${response.status}`);
+    }
+    return (await response.json()).workspace;
+}
+
+/**
+ * Creates a workspace from a set of page images.
+ */
+export async function apiCreateWorkspace(name: string, files: File[]): Promise<any> {
+    const formData = new FormData();
+    files.forEach((file) => formData.append('files', file));
+    formData.append('name', name);
+
+    const response = await fetch(`${BACKEND_URL}/api/workspace/create`, {
+        method: 'POST',
+        body: formData
+    });
+    if (!response.ok) {
+        throw new Error(`Server responded with status ${response.status}`);
+    }
+    return (await response.json()).workspace;
+}
 
 /**
  * Reorders the pages in a workspace on the backend.
@@ -162,6 +212,21 @@ export async function apiRunSFXInpainting(workspaceId: string, pageId: string, b
         throw new Error(`Server responded with status ${response.status}`);
     }
     return response.json();
+}
+
+/**
+ * Measures how the page's original sound effects are drawn. Saves nothing.
+ */
+export async function apiMeasureSfx(workspaceId: string, pageId: string, bubbles: MangaBubble[]): Promise<MeasuredSfx[]> {
+    const response = await fetch(`${BACKEND_URL}/api/workspace/${workspaceId}/page/${pageId}/sfx-style`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bubbles })
+    });
+    if (!response.ok) {
+        throw new Error(`Server responded with status ${response.status}`);
+    }
+    return (await response.json()).styles;
 }
 
 /**

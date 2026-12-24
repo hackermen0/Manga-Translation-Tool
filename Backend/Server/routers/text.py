@@ -23,6 +23,7 @@ def to_translation_input(bubble: dict) -> dict:
         "bbox": {"x1": x1, "y1": y1, "x2": x2, "y2": y2},
         "ja_text": bubble.get("ja_text", "").strip(),
         "area_px": (x2 - x1) * (y2 - y1),
+        "is_sfx": bool(bubble.get("is_sfx")),
     }
 
 

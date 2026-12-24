@@ -18,10 +18,10 @@ Bubblewright turns a raw manga page into a typeset English one. It finds the spe
 
 - **Custom bubble detector.** YOLOv8m-seg fine-tuned on 8,200+ manga images, reaching 0.981 mask mAP50.
 - **Sound effect detection.** A second detector finds text in the artwork, and anything overlapping a bubble is filtered out using the bubble masks.
-- **Two ways to erase text.** Bubbles are filled with their own background colour. Sound effects are inpainted with LaMa and blended so that clean screentone is preserved.
+- **Erases letters, not artwork.** Only the pixels of the lettering are replaced, so see-through bubbles, outlines and screentone stay as drawn. Plain backgrounds are filled with their own colour, and the rest is redrawn with LaMa.
 - **Healing brush in the browser.** Texture extraction and Poisson blending written from scratch in TypeScript, alongside clone, restore and eraser brushes.
 - **Context-aware translation.** Gemini receives the whole page at once and follows a glossary saved with each project.
-- **Typesetting.** Text is sized to fit each bubble, with 14 comic fonts, vertical text, outlines, and dragging to reposition.
+- **Typesetting.** Text is sized to fit each bubble, with 14 comic fonts, vertical text, outlines, and dragging to reposition. Sound effects can be lettered in the style of the original: its fill, outline, tilt and shape are measured from the page.
 - **Checking and export.** Compare with the original by split screen or onion skin, then export a page or the whole chapter as a ZIP.
 
 ![The typesetting tab, with the page strip on the left and lettering controls on the right](docs/images/editor.png)
@@ -50,13 +50,13 @@ flowchart LR
     DET --> TEXT[YOLO12m: text in artwork]
     TXT --> OCR[MangaOCR]
     TXT --> GEM[Gemini 2.5 Flash]
-    INP --> FILL[Background fill: bubbles]
-    INP --> LAMA[LaMa: sound effects]
+    INP --> FILL[Colour fill: plain backgrounds]
+    INP --> LAMA[LaMa: artwork and screentone]
 ```
 
 1. **Detect.** The segmentation model returns a mask for each bubble, which becomes an editable polygon. For sound effects, bubbles are painted white first so the text detector only sees the artwork.
 2. **Read and translate.** Each bubble is masked, cropped and read with MangaOCR, then the page is translated in a single Gemini request.
-3. **Erase.** Each bubble's fill colour is sampled from just inside its outline, which keeps the border intact. Sound effects are inpainted in patches at full resolution.
+3. **Erase.** The letters inside each region are found first. What surrounds them decides how they are filled: with one colour, a smooth blend, or LaMa at full resolution. Pages are always redrawn from the original, so steps can be repeated in any order.
 4. **Retouch and typeset.** Brush strokes are stored as data rather than pixels, so they can be undone and are replayed at full resolution on export.
 
 ## Bubble detection results
@@ -102,7 +102,7 @@ cd Frontend
 npm run dev
 ```
 
-Open <http://localhost:5173/editor> and choose **Upload Image**. MangaOCR downloads its own model the first time you run OCR.
+Open <http://localhost:5173> and choose **New workspace** to add your pages, or pick up a saved one. MangaOCR downloads its own model the first time you run OCR.
 
 <details>
 <summary><b>Run it as a desktop app</b></summary>
@@ -138,7 +138,7 @@ python pipeline.py --image page.jpg --inpaint-model none --output-dir output
 |---|---|---|
 | `speech_bubble_detector.pt` | Bubble segmentation | Trained for this project |
 | `text_detector.onnx` | Text in artwork | [deepghs/AnimeText_yolo](https://huggingface.co/deepghs/AnimeText_yolo) (YOLO12m) |
-| `lama_manga_dynamic.onnx` | Sound effect inpainting | [ogkalu/lama-manga-onnx-dynamic](https://huggingface.co/ogkalu/lama-manga-onnx-dynamic) |
+| `lama_manga_dynamic.onnx` | Redrawing artwork behind lettering | [ogkalu/lama-manga-onnx-dynamic](https://huggingface.co/ogkalu/lama-manga-onnx-dynamic) |
 
 `python Backend/download_models.py --check` verifies the files against their expected checksums.
 
@@ -159,9 +159,10 @@ They cover reading order, separating sound effects from dialogue, inpainting, th
 Backend/
   Server/                    FastAPI app
     routers/                 Detection, text, inpainting, page and workspace endpoints
-    services/                Workspace storage and LaMa inpainting
+    services/                Workspace storage and page cleaning
   speech_bubble_detection/   YOLOv8 bubble segmentation
   sfx_detection/             Sound effect masks
+  letter_segmentation/       Training code for a letter-finding model
   inpainting/  ocr/  translation/
   pipeline.py                Command-line pipeline
 Frontend/src/lib/
@@ -174,7 +175,7 @@ main.js                      Electron entry point
 
 ## Known limits and roadmap
 
-- [ ] Fully erase large, solid lettering drawn over artwork (currently partial, so it needs the brushes)
+- [ ] Train a [model to find letters](Backend/letter_segmentation/README.md) over busy artwork (currently rule-based, so thin handwriting without a white edge can be missed and dark details next to the letters erased)
 - [ ] Split joined bubbles automatically (currently a manual tool)
 - [ ] Filter out background signs that are detected as sound effects
 - [ ] Use reading order when sending bubbles to the translator

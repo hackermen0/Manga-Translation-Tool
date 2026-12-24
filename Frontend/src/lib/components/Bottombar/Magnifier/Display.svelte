@@ -19,7 +19,7 @@
 	<input
 		type="number"
 		value={zoomState.zoomLevel}
-		oninput={handleInput}
+		onchange={handleInput}
 		class="border-primary-border h-7 w-16 rounded-lg border py-2 text-center ring-1 ring-accent"
 		min={minZoom}
 		max={maxZoom}

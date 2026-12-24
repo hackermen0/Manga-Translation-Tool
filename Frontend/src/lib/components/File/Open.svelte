@@ -1,5 +1,4 @@
 <script lang="ts" module>
-	import { BACKEND_URL } from '$lib/config';
 	import type { Component } from 'svelte';
 	import type { IconProps } from '@lucide/svelte';
 
@@ -12,39 +11,33 @@
 </script>
 
 <script lang="ts">
-	import { Button, imageState, layerStateManager } from '$lib';
+	import { Button } from '$lib';
 	import { editorState } from '$lib/stores/Editor.svelte';
+	import {
+		apiListWorkspaces,
+		apiLoadWorkspace,
+		type WorkspaceMetadata
+	} from '$lib/stores/EditorApi';
+	import { ACCEPTED_IMAGE_TYPES } from './images';
+	import NewWorkspaceDialog from './NewWorkspaceDialog.svelte';
 	import { FolderOpen, Plus, Loader2 } from '@lucide/svelte';
 
 	let fileInput = $state<HTMLInputElement | null>(null);
 	let { buttonName, variant, size, icon }: Props = $props();
 
-	let isUploading = $state(false);
 	let dropdownOpen = $state(false);
 	let dropdownRef = $state<HTMLDivElement | null>(null);
 	let isLoadingWorkspaces = $state(false);
 
-	interface WorkspaceMetadata {
-		workspace_id: string;
-		name: string;
-		pages_count: number;
-	}
-
 	let workspaces = $state<WorkspaceMetadata[]>([]);
 
-	// Modal state for naming new workspace
-	let showNameModal = $state(false);
-	let workspaceNameInput = $state('');
-	let selectedFilesList = $state<File[]>([]);
+	// Pages picked for a new workspace; the naming dialog shows while there are any
+	let selectedFiles = $state<File[]>([]);
 
 	async function fetchWorkspaces() {
 		isLoadingWorkspaces = true;
 		try {
-			const response = await fetch(`${BACKEND_URL}/api/workspace`);
-			if (response.ok) {
-				const data = await response.json();
-				workspaces = data.workspaces || [];
-			}
+			workspaces = await apiListWorkspaces();
 		} catch (err) {
 			console.error('Failed to fetch workspaces:', err);
 		} finally {
@@ -71,14 +64,7 @@
 		if (editorState.workspaceId === workspaceId) return;
 
 		try {
-			const response = await fetch(`${BACKEND_URL}/api/workspace/${workspaceId}`);
-			if (!response.ok) {
-				throw new Error(`Load failed with status: ${response.status}`);
-			}
-			const result = await response.json();
-			if (result.status === 'success') {
-				editorState.initWorkspace(result.workspace);
-			}
+			editorState.initWorkspace(await apiLoadWorkspace(workspaceId));
 		} catch (error) {
 			console.error('Failed to load workspace:', error);
 			alert('Error loading the workspace.');
@@ -99,60 +85,8 @@
 
 		if (!files || files.length === 0) return;
 
-		selectedFilesList = Array.from(files);
-		workspaceNameInput = '';
-		showNameModal = true;
+		selectedFiles = Array.from(files);
 		target.value = '';
-	}
-
-	function cancelCreation() {
-		showNameModal = false;
-		selectedFilesList = [];
-		workspaceNameInput = '';
-	}
-
-	async function handleCreateWorkspace() {
-		if (selectedFilesList.length === 0) return;
-		if (!workspaceNameInput.trim()) return;
-
-		isUploading = true;
-		const nameToUse = workspaceNameInput.trim();
-
-		try {
-			const formData = new FormData();
-			selectedFilesList.forEach((file) => {
-				formData.append('files', file);
-			});
-			formData.append('name', nameToUse);
-
-			const response = await fetch(`${BACKEND_URL}/api/workspace/create`, {
-				method: 'POST',
-				body: formData
-			});
-
-			if (!response.ok) {
-				throw new Error(`Upload failed with status: ${response.status}`);
-			}
-
-			const result = await response.json();
-
-			if (result.status === 'success') {
-				editorState.initWorkspace(result.workspace);
-
-				showNameModal = false;
-				selectedFilesList = [];
-				workspaceNameInput = '';
-			}
-		} catch (error) {
-			console.error('Failed to upload chapter files:', error);
-			alert('Error uploading files to the backend server.');
-		} finally {
-			isUploading = false;
-		}
-	}
-
-	function focusInput(node: HTMLInputElement) {
-		node.focus();
 	}
 </script>
 
@@ -162,16 +96,15 @@
 	bind:this={fileInput}
 	type="file"
 	id="manga_image"
-	accept="image/png, image/jpeg, image/webp"
+	accept={ACCEPTED_IMAGE_TYPES.join(', ')}
 	multiple
 	class="hidden"
 	onchange={handleFileSelection}
-	disabled={isUploading}
 />
 
 <div class="relative inline-block text-left" bind:this={dropdownRef}>
-	<Button variant={variant} size={size} icon={icon} onclick={toggleDropdown} disabled={isUploading}>
-		{isUploading ? 'Uploading...' : buttonName}
+	<Button variant={variant} size={size} icon={icon} onclick={toggleDropdown}>
+		{buttonName}
 	</Button>
 
 	{#if dropdownOpen}
@@ -229,51 +162,4 @@
 	{/if}
 </div>
 
-{#if showNameModal}
-	<div
-		class="animate-in fade-in fixed inset-0 z-[100] flex items-center justify-center bg-black/50 duration-200"
-	>
-		<div
-			class="animate-in zoom-in-95 w-[90vw] max-w-md rounded-2xl border border-gray-100 bg-white p-6 text-black shadow-2xl duration-200"
-		>
-			<h3 class="mb-2 text-lg font-bold text-gray-900">Name Your Workspace</h3>
-			<p class="mb-4 text-sm text-gray-500">
-				Please enter a name for the new workspace with the {selectedFilesList.length} selected image{selectedFilesList.length ===
-				1
-					? ''
-					: 's'}.
-			</p>
-
-			<input
-				use:focusInput
-				type="text"
-				bind:value={workspaceNameInput}
-				placeholder="e.g., Chapter 1"
-				class="focus:ring-primary mb-5 w-full rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-black focus:ring-2 focus:outline-none"
-				onkeydown={(e) => {
-					if (e.key === 'Enter') handleCreateWorkspace();
-				}}
-				disabled={isUploading}
-			/>
-
-			<div class="flex justify-end gap-3">
-				<Button variant="outline" size="sm" onclick={cancelCreation} disabled={isUploading}>
-					Cancel
-				</Button>
-				<Button
-					variant="default"
-					size="sm"
-					onclick={handleCreateWorkspace}
-					disabled={!workspaceNameInput.trim() || isUploading}
-				>
-					{#if isUploading}
-						<Loader2 class="h-4 w-4 shrink-0 animate-spin" />
-						Creating...
-					{:else}
-						Create
-					{/if}
-				</Button>
-			</div>
-		</div>
-	</div>
-{/if}
+<NewWorkspaceDialog bind:files={selectedFiles} />

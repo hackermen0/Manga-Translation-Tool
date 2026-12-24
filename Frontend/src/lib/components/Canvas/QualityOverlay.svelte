@@ -57,12 +57,7 @@
 			src={`${BACKEND_URL}${editorState.activePage.inpaintedUrl}`}
 			alt="Inpainted Background"
 			draggable="false"
-			class="pointer-events-none absolute top-1/2 left-1/2 max-h-full max-w-full object-contain"
-			style="
-				transform: translate(-50%, -50%);
-				width: auto;
-				height: auto;
-			"
+			class="pointer-events-none absolute top-0 left-0 h-full w-full"
 		/>
 	{:else}
 		<!-- Fallback to original image if not inpainted yet -->
@@ -70,12 +65,7 @@
 			src={`${BACKEND_URL}${editorState.activePage?.originalUrl}`}
 			alt="Original Background"
 			draggable="false"
-			class="pointer-events-none absolute top-1/2 left-1/2 max-h-full max-w-full object-contain"
-			style="
-				transform: translate(-50%, -50%);
-				width: auto;
-				height: auto;
-			"
+			class="pointer-events-none absolute top-0 left-0 h-full w-full"
 		/>
 	{/if}
 
