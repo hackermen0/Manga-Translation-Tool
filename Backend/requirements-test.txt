@@ -9,4 +9,5 @@ numpy==2.2.6
 pillow==11.2.1
 jaconv==0.5.0
 httpx==0.28.1
+google-genai==2.8.0
 pytest==8.4.2
