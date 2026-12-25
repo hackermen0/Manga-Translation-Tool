@@ -38,31 +38,37 @@ MODELS = {
     "speech_bubble_detector.onnx": {
         "url": f"{BUBBLES_URL}/manga-speech-bubble-segmentation.onnx",
         "sha256": "d1a12131690595b623478b783d7cfc9e3b3bf4269568aed4afe32e748cccd636",
+        "size": 108983246,
     },
     # YOLO12m from deepghs/AnimeText_yolo (GPL-3.0), mirrored because the
     # original repository requires a Hugging Face login.
     "text_detector.onnx": {
         "url": f"{REPOSITORY_URL}/text_detector.onnx",
         "sha256": "c1ab3098b067ffa0368d9a52520e5e5b20faacd25a780aa9405e743f788b29db",
+        "size": 80709725,
     },
     # LaMa fine-tuned on manga, dynamic input size (Apache-2.0).
     "lama_manga_dynamic.onnx": {
         "url": "https://huggingface.co/ogkalu/lama-manga-onnx-dynamic/resolve/"
         "ee4ed4a8447b6730fc41d34f90876b6c48af925a/lama-manga-dynamic.onnx",
         "sha256": "de31ffa5ba26916b8ea35319f6c12151ff9654d4261bccf0583a69bb095315f9",
+        "size": 206291843,
     },
     # MangaOCR by kha-white (Apache-2.0); converted with huggingface/build_reader.py.
     "manga_ocr_encoder.onnx": {
         "url": f"{READER_URL}/manga_ocr_encoder.onnx",
         "sha256": "509104d3c94580421c9f314edc5b3cfac6cf5d12be702ec29d70450927d21d61",
+        "size": 176453075,
     },
     "manga_ocr_decoder.onnx": {
         "url": f"{READER_URL}/manga_ocr_decoder.onnx",
         "sha256": "3bfd226a3d1fc1ac01d6f7ce9ea230b38c3dad7c198982f4118b64fb373fcbf3",
+        "size": 53982535,
     },
     "manga_ocr_vocab.txt": {
         "url": f"{READER_URL}/manga_ocr_vocab.txt",
         "sha256": "344fbb6b8bf18c57839e924e2c9365434697e0227fac00b88bb4899b78aa594d",
+        "size": 24072,
     },
 }
 
@@ -73,6 +79,12 @@ def sha256_of(path: Path) -> str:
         while chunk := f.read(1 << 20):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def is_present(name: str) -> bool:
+    """Whether a finished download is there. Quick, as it only compares the size."""
+    path = MODELS_DIR / name
+    return path.exists() and path.stat().st_size == MODELS[name]["size"]
 
 
 def is_valid(name: str) -> bool:
@@ -104,6 +116,21 @@ def download(name: str, on_progress: Callable[[int], None] = lambda done: None) 
     return target
 
 
+def percentage(name: str) -> Callable[[int], None]:
+    """Shows the progress of a file on one line of the terminal, which it keeps rewriting."""
+    total, shown = MODELS[name]["size"], -1
+
+    def show(done: int) -> None:
+        nonlocal shown
+        percent = min(done * 100 // total, 100)
+        if percent != shown and total > 1e6 and sys.stdout.isatty():
+            shown = percent
+            line = f"  {percent:3d}%  {done / 1e6:.0f} of {total / 1e6:.0f} MB"
+            print(f"\r{line:<30}", end="\n" if percent == 100 else "", flush=True)
+
+    return show
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Download the backend model weights.")
     parser.add_argument(
@@ -120,9 +147,9 @@ def main() -> int:
             failed = True
         else:
             try:
-                download(name)
+                download(name, percentage(name))
             except (OSError, ValueError) as error:
-                print(f"FAILED   {name}: {error}", file=sys.stderr)
+                print(f"\nFAILED   {name}: {error}", file=sys.stderr)
                 failed = True
     return 1 if failed else 0
 

@@ -25,6 +25,9 @@ from routers.inpainting import router as inpainting_router
 from routers.text import router as text_router
 from routers.sfx import router as sfx_router
 from routers.settings import router as settings_router
+from routers.models import router as models_router
+from dependencies import ModelMissing
+from services import model_downloads
 
 app = FastAPI(title="Bubblewright API")
 
@@ -39,6 +42,13 @@ async def refuse_other_websites(request: Request, call_next):
     if origin and not re.fullmatch(LOCAL_ORIGIN, origin):
         return JSONResponse({"detail": "Only the editor on this computer may do this."}, 403)
     return await call_next(request)
+
+
+@app.exception_handler(ModelMissing)
+async def download_the_missing_model(request: Request, error: ModelMissing):
+    model_downloads.start()
+    detail = "Bubblewright is still downloading the models for this. Try again when it has finished."
+    return JSONResponse({"detail": detail}, 503)
 
 
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
@@ -81,6 +91,7 @@ app.include_router(inpainting_router)
 app.include_router(sfx_router)
 app.include_router(text_router)
 app.include_router(settings_router)
+app.include_router(models_router)
 
 if __name__ == "__main__":
     # pyrefly: ignore [missing-import]

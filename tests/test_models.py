@@ -6,8 +6,6 @@ import numpy as np
 import pytest
 from PIL import Image
 
-import desktop_setup
-import download_models
 import yolo
 from ocr import reader
 
@@ -95,7 +93,3 @@ def test_reading_stops_even_if_the_model_never_does(monkeypatch, tmp_path):
     monkeypatch.setattr(reader, "MOST_LETTERS", 20)
     read = fake_reader(monkeypatch, tmp_path, [5, 6, 7, 8] * 10)
     assert 0 < len(read(Image.new("L", (10, 10)))) <= 60
-
-
-def test_the_installer_fetches_every_model():
-    assert desktop_setup.SIZES.keys() == download_models.MODELS.keys()

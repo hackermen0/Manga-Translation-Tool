@@ -82,7 +82,7 @@ cd Bubblewright
 python -m venv .venv
 source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-python Backend/download_models.py    # fetches any missing model weights
+python Backend/download_models.py    # fetches any missing models (626 MB in all)
 
 # Frontend
 cd Frontend
@@ -101,7 +101,7 @@ cd Frontend
 npm run dev
 ```
 
-Open <http://localhost:5173> and choose **New workspace** to add your pages, or pick up a saved one.
+Open <http://localhost:5173> and choose **New workspace** to add your pages, or pick up a saved one. If models are missing, the app downloads them first and shows how far it is.
 
 ### Translation settings
 

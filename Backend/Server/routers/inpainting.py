@@ -61,6 +61,8 @@ async def _clean_page(
                 found = await run_in_threadpool(_find_sfx, str(image_path), payload)
                 payload.bubbles += [BubbleUpdateModel(**b) for b in found]
             image = await run_in_threadpool(_erase, str(image_path), payload, steps)
+        except dependencies.ModelMissing:
+            raise
         except Exception as e:
             raise HTTPException(status_code=500, detail=f"Inpainting failed: {str(e)}")
 

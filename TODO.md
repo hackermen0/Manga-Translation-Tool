@@ -135,7 +135,7 @@ From comparing Bubblewright with other tools on 25 December 2026. Feature lists 
 - [ ] **Windows installer**, so nobody needs Python, Node or a terminal. On hold; a first draft exists, never run: `desktop/`, `Backend/Server/desktop.py` and `Backend/desktop_setup.py`. A small installer fetches Python, the packages and the models on first start (the packages are pinned in `desktop/requirements.lock`)
   - [x] Run without PyTorch: packages went from 1,672 to 282 MB, and all models from 786 to 626 MB
   - [ ] Show the editor with [pywebview](https://pywebview.flowrl.com) instead of Electron (246 MB). It uses Edge's WebView2, which comes with Windows 11; the installer has to add it where it is missing
-  - [ ] Rework the draft for that: the first-time setup screen was going to run in Electron, so the installer itself has to fetch Python, the packages and the models
+  - [ ] Rework the draft for that: the first-time setup screen was going to run in Electron, so the installer itself has to fetch Python and the packages. The app already downloads the models by itself, with a progress screen
   - [ ] Then remove `main.js`, `desktop/*.js` and Electron from `package.json`
   - [ ] Still missing: an icon, the packaging settings, and a full test
 - [ ] Compare finished pages with Koharu and one other tool: 5 *Pepper&Carrot* pages, no fixes by hand, judged without knowing which tool made which
@@ -150,6 +150,7 @@ From comparing Bubblewright with other tools on 25 December 2026. Feature lists 
 - [x] Other websites can no longer send requests to the local server
 - [x] Working download links for the two detection models (the old ones pointed to a release that does not exist)
 - [x] Start screen with saved workspaces
+- [x] Setup screen that downloads missing models with progress, time left and a retry button, and percentages in the terminal
 - [x] All models run without PyTorch, with the same results on 47 test pages
 - [x] Cleaning that erases only the letters and keeps see-through bubbles and screentone
 - [x] Auto Clear SFX finds sound effects by itself

@@ -1,6 +1,18 @@
 import { BACKEND_URL } from '$lib/config';
 import type { GlossaryTerm, MangaBubble, RedrawingStroke } from './EditorTypes';
 import type { MeasuredSfx } from '$lib/sfx/style';
+import { modelSetup } from './ModelSetup.svelte';
+
+/** The server is still downloading a model. The message is meant for the user. */
+export class ModelsNotReady extends Error {}
+
+async function failure(response: Response): Promise<Error> {
+    if (response.status !== 503) return new Error(`Server responded with status ${response.status}`);
+    // Models can also go missing while the app is open, so make sure the progress is shown.
+    modelSetup.inBackground = true;
+    modelSetup.check();
+    return new ModelsNotReady((await response.json().catch(() => ({}))).detail);
+}
 
 
 export interface WorkspaceMetadata {
@@ -88,7 +100,7 @@ export async function apiDetectBubbles(workspaceId: string, pageId: string): Pro
         method: 'POST'
     });
     if (!response.ok) {
-        throw new Error(`Server responded with status ${response.status}`);
+        throw await failure(response);
     }
     return response.json();
 }
@@ -101,7 +113,7 @@ export async function apiDetectSFX(workspaceId: string, pageId: string): Promise
         method: 'POST'
     });
     if (!response.ok) {
-        throw new Error(`Server responded with status ${response.status}`);
+        throw await failure(response);
     }
     return response.json();
 }
@@ -114,7 +126,7 @@ export async function apiRunOcr(workspaceId: string, pageId: string): Promise<an
         method: 'POST'
     });
     if (!response.ok) {
-        throw new Error(`Server responded with status ${response.status}`);
+        throw await failure(response);
     }
     return response.json();
 }
@@ -204,7 +216,7 @@ export async function apiRunInpainting(workspaceId: string, pageId: string, bubb
         })
     });
     if (!response.ok) {
-        throw new Error(`Server responded with status ${response.status}`);
+        throw await failure(response);
     }
     return response.json();
 }
@@ -222,7 +234,7 @@ export async function apiRunSFXInpainting(workspaceId: string, pageId: string, b
         })
     });
     if (!response.ok) {
-        throw new Error(`Server responded with status ${response.status}`);
+        throw await failure(response);
     }
     return response.json();
 }

@@ -18,14 +18,18 @@ from config import (
     SPEECH_BUBBLE_DETECTOR_WEIGHTS,
     TEXT_DETECTOR_WEIGHTS,
 )
+from download_models import is_present
+
+
+class ModelMissing(FileNotFoundError):
+    """A model still has to be downloaded. The server answers by starting that (see main.py)."""
 
 
 def _weights(path: Path) -> str:
-    """The model file, downloaded first if it is missing."""
-    if not path.exists():
-        from download_models import download
-
-        download(path.name)
+    if not is_present(path.name):
+        raise ModelMissing(
+            f"Model weights not found at {path}. Run: python Backend/download_models.py"
+        )
     return str(path)
 
 

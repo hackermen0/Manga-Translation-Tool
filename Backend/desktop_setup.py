@@ -10,14 +10,7 @@ import json
 
 import download_models
 
-SIZES = {  # megabytes, for the progress bar
-    "speech_bubble_detector.onnx": 109.0,
-    "text_detector.onnx": 80.7,
-    "lama_manga_dynamic.onnx": 206.3,
-    "manga_ocr_encoder.onnx": 176.5,
-    "manga_ocr_decoder.onnx": 54.0,
-    "manga_ocr_vocab.txt": 0.1,
-}
+SIZES = {name: model["size"] / 1e6 for name, model in download_models.MODELS.items()}
 
 
 def report(done: float, total: float) -> None:

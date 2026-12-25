@@ -14,6 +14,7 @@ import {
 import {
     apiReorderPages,
     apiDeletePage,
+    ModelsNotReady,
     apiDetectBubbles,
     apiDetectSFX,
     apiRunOcr,
@@ -257,7 +258,7 @@ class EditorState {
             }
         } catch (error) {
             console.error("Speech bubble detection failed:", error);
-            alert("Failed to run AI detection. Is your FastAPI server running?");
+            alert(error instanceof ModelsNotReady ? error.message : "Failed to run AI detection. Is your FastAPI server running?");
         } finally {
             this.isProcessing = false;
         }
@@ -282,7 +283,7 @@ class EditorState {
             }
         } catch (error) {
             console.error("SFX detection failed:", error);
-            alert("Failed to run AI SFX detection. Is your FastAPI server running?");
+            alert(error instanceof ModelsNotReady ? error.message : "Failed to run AI SFX detection. Is your FastAPI server running?");
         } finally {
             this.isProcessing = false;
         }
@@ -313,7 +314,7 @@ class EditorState {
             }
         } catch (error) {
             console.error("Manga OCR failed:", error);
-            alert("Failed to run Manga OCR. Is your FastAPI server running?");
+            alert(error instanceof ModelsNotReady ? error.message : "Failed to run Manga OCR. Is your FastAPI server running?");
         } finally {
             this.isOcrProcessing = false;
         }
@@ -381,7 +382,7 @@ class EditorState {
             }
         } catch (error) {
             console.error("Inpainting failed:", error);
-            alert("Failed to run inpainting. Is your FastAPI server running?");
+            alert(error instanceof ModelsNotReady ? error.message : "Failed to run inpainting. Is your FastAPI server running?");
         } finally {
             this.isProcessing = false;
         }
@@ -407,7 +408,7 @@ class EditorState {
             }
         } catch (error) {
             console.error("SFX Inpainting failed:", error);
-            alert("Failed to run SFX inpainting. Is your FastAPI server running?");
+            alert(error instanceof ModelsNotReady ? error.message : "Failed to run SFX inpainting. Is your FastAPI server running?");
         } finally {
             this.isProcessing = false;
         }
