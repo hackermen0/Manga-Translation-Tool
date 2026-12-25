@@ -166,11 +166,9 @@
 				`${Math.round(100 * sfx.roughness)}%`,
 				(v) => ({ roughness: v })
 			)}
-			{#if sfx.vertical}
-				{@render choices('Direction', ARRANGEMENTS, sfx.arrange ?? 'auto', (arrange) =>
-					choose({ arrange })
-				)}
-			{/if}
+			{@render choices('Direction', ARRANGEMENTS, sfx.arrange ?? 'auto', (arrange) =>
+				choose({ arrange })
+			)}
 			{@render slider(
 				'Size',
 				sfx.scale ?? 1,

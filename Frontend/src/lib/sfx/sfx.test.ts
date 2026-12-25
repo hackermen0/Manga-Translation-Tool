@@ -52,6 +52,28 @@ describe('layoutSfx', () => {
 		expect(turned('KERRRRPLUNKKK')).toBe(true);
 	});
 
+	it('can turn a sideways word every way, at the size it had', () => {
+		const spine = [
+			{ x: 0, y: 20, size: 40 },
+			{ x: 100, y: 50, size: 40 },
+			{ x: 200, y: 20, size: 40 }
+		];
+		const place = (arrange: SfxStyle['arrange']) => {
+			const placed = layoutSfx(word('GULP'), { ...STYLE, vertical: false, spine, arrange }, 1);
+			const [first, last] = [placed[0], placed[3]];
+			const [x, y] = [last.x - first.x, last.y - first.y].map(Math.round);
+			return { x, y, turned: Math.abs(first.angle) > 1, size: placed[1].height };
+		};
+		const [auto, across, turned, stacked] = (
+			['auto', 'across', 'rotated', 'stacked'] as const
+		).map(place);
+		expect([auto.y, across.y, turned.x, stacked.x]).toEqual([0, 0, 0, 0]);
+		expect(across.x).toBeGreaterThanOrEqual(auto.x);
+		expect([turned.y, stacked.y].every((y) => y > 130)).toBe(true);
+		expect([across.turned, turned.turned, stacked.turned]).toEqual([false, true, false]);
+		expect(turned.size).toBeCloseTo(across.size);
+	});
+
 	it('is the same every time for one sound effect, and scales on request', () => {
 		expect(layoutSfx(word('GULP'), STYLE, 7)).toEqual(layoutSfx(word('GULP'), STYLE, 7));
 		const height = (scale: number) => layoutSfx(word('GULP'), { ...STYLE, scale }, 7)[0].height;

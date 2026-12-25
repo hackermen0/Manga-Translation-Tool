@@ -9,6 +9,7 @@ from models import TranslateRequest
 from services import translation_jobs as jobs
 from services import workspace_store as store
 from translation import plan, settings, usage
+from translation.patience import Patience
 
 router = APIRouter(prefix="/api/workspace")
 
@@ -56,7 +57,10 @@ def run_page_translate(workspace_id: str, page_id: str, payload: TranslateReques
         )
 
     request = payload or TranslateRequest()
-    jobs.start((workspace_id, page_id), lambda: _translate(workspace_id, page_id, request))
+    jobs.start(
+        (workspace_id, page_id),
+        lambda patience: _translate(workspace_id, page_id, request, patience),
+    )
     return wait_for_translation(workspace_id, page_id)
 
 
@@ -71,7 +75,22 @@ def wait_for_translation(workspace_id: str, page_id: str):
     return result
 
 
-def _translate(workspace_id: str, page_id: str, request: TranslateRequest) -> dict:
+@router.delete("/{workspace_id}/page/{page_id}/translate")
+def stop_translation(workspace_id: str, page_id: str):
+    jobs.stop((workspace_id, page_id))
+    return {"status": "success"}
+
+
+@router.post("/{workspace_id}/page/{page_id}/translate/full-price")
+def translate_at_full_price(workspace_id: str, page_id: str):
+    """Only this page, and only if it is waiting for a half-price answer."""
+    jobs.use_full_price((workspace_id, page_id))
+    return {"status": "success"}
+
+
+def _translate(
+    workspace_id: str, page_id: str, request: TranslateRequest, patience: Patience
+) -> dict:
     state, page = store.load_page(workspace_id, page_id)
     chosen = settings.load()
     how = f"{chosen.model}{' with image' if chosen.send_image else ''}"
@@ -93,6 +112,7 @@ def _translate(workspace_id: str, page_id: str, request: TranslateRequest) -> di
             context=plan.context_for(todo.ask, ordered),
             # Someone was not happy with this one, so it is worth a little more.
             careful=request.bubble_id is not None,
+            patience=patience,
         )
 
     before = {b["id"]: b for b in page["bubbles"]}

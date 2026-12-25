@@ -1,5 +1,6 @@
 """The page workflow through the HTTP API, with the models stubbed out."""
 
+import asyncio
 import json
 import shutil
 import threading
@@ -27,7 +28,8 @@ class FakeTranslator:
     def __init__(self):
         self.requests = []
 
-    def translate_page(self, entries, glossary=None, image_path=None, context=None, careful=False):
+    def translate_page(self, entries, glossary=None, image_path=None, context=None, careful=False,
+                       patience=None):
         self.requests.append(
             {"entries": entries, "glossary": glossary, "image_path": image_path, "careful": careful}
         )
@@ -132,13 +134,43 @@ def test_a_slow_translation_can_be_waited_for_without_paying_again(client, trans
     monkeypatch.setattr(translation_jobs, "WAIT_SECONDS", 0.05)
     prepare(client)
     for _ in range(3):  # as if the button was pressed again
-        assert client.post(f"{URL}/page/1/translate").json() == {"status": "working"}
+        reply = client.post(f"{URL}/page/1/translate").json()
+        assert reply == {"status": "working", "seconds": 0, "half_price": False}
     may_finish.set()
     monkeypatch.setattr(translation_jobs, "WAIT_SECONDS", 10)
     reply = client.get(f"{URL}/page/1/translate").json()
     assert reply["bubbles"][0]["en_text"] == "Ryuuji"
     assert len(translator.requests) == 1
     assert client.get(f"{URL}/page/1/translate").status_code == 404
+
+
+@pytest.mark.parametrize("full_price", [True, False])
+def test_waiting_for_half_price_can_be_ended(client, translator, monkeypatch, full_price):
+    from services import translation_jobs
+    from translation.patience import FullPriceWanted
+
+    answer = translator.translate_page
+
+    def half_price(*args, patience, **kwargs):
+        patience.half_price = True
+        try:
+            asyncio.run(patience.wait(lambda: asyncio.sleep(10), 10))
+        except FullPriceWanted:
+            return answer(*args, **kwargs)
+
+    monkeypatch.setattr(translator, "translate_page", half_price)
+    monkeypatch.setattr(translation_jobs, "WAIT_SECONDS", 0.05)
+    prepare(client)
+    assert client.post(f"{URL}/page/1/translate").json()["half_price"] is True
+    monkeypatch.setattr(translation_jobs, "WAIT_SECONDS", 5)
+    if full_price:
+        assert client.post(f"{URL}/page/1/translate/full-price").status_code == 200
+        assert client.get(f"{URL}/page/1/translate").json()["translated"] == 1
+    else:
+        assert client.delete(f"{URL}/page/1/translate").status_code == 200
+        assert client.get(f"{URL}/page/1/translate").json() == {"status": "stopped"}
+        # Stopping what has ended already is no problem.
+        assert client.delete(f"{URL}/page/1/translate").status_code == 200
 
 
 def test_edits_made_while_translating_are_kept(client, translator, read_state, monkeypatch):

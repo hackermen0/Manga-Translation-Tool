@@ -1,5 +1,6 @@
 <script lang="ts">
 	import SfxSwitch from '../SfxSwitch.svelte';
+	import TranslationWait from './TranslationWait.svelte';
 	import { Languages, Scan, ChevronRight, ChevronLeft, Loader2, RotateCcw, ScanText } from '@lucide/svelte';
 	import { Button, GlossaryButton, editorState, historyManager } from '$lib';
 	import { Separator } from 'bits-ui';
@@ -192,6 +193,7 @@
 						<p>Translate All</p>
 					{/if}
 				</Button>
+				<TranslationWait />
 				<GlossaryButton />
 			</div>
 

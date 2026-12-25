@@ -51,6 +51,22 @@ def test_lean_follows_the_letters_and_its_direction():
     assert leans[0] < -4 and leans[1] == 0 and leans[2] > 4
 
 
+def test_a_small_last_letter_counts_but_a_speck_beside_the_word_does_not():
+    page = np.full((400, 300, 3), 255, np.uint8)
+    cv2.line(page, (100, 100), (200, 100), (0, 0, 0), 12)
+    cv2.line(page, (150, 100), (130, 160), (0, 0, 0), 12)
+    region = polygon_region([(60, 60), (240, 60), (240, 260), (60, 260)], page.shape, True).mask
+    alone = measure(page, region)
+    assert not alone["vertical"]
+
+    speck, small = page.copy(), page.copy()
+    cv2.line(speck, (80, 125), (80, 145), (0, 0, 0), 12)
+    cv2.line(small, (165, 215), (155, 235), (0, 0, 0), 12)
+    assert measure(speck, region)["spine"] == alone["spine"]
+    word = measure(small, region)
+    assert word["vertical"] and word["spine"][-1]["y"] > 215
+
+
 def test_lines_of_text_are_captions():
     page = np.full((400, 300, 3), 255, np.uint8)
     for column in (110, 150, 190):

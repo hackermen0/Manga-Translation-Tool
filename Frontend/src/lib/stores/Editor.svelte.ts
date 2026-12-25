@@ -19,6 +19,7 @@ import {
     apiDetectSFX,
     apiRunOcr,
     apiRunTranslation,
+    apiEndTranslationWait,
     apiSaveBubbles,
     apiSaveRedrawingStrokes,
     apiRunInpainting,
@@ -45,6 +46,8 @@ class EditorState {
     isProcessing = $state<boolean>(false);
     isOcrProcessing = $state<boolean>(false);
     isTranslating = $state<boolean>(false);
+    /** The translation that is running, once it takes longer than usual. */
+    translationWait = $state<{ page: MangaPage; since: number; halfPrice: boolean } | null>(null);
     isMatchingSfx = $state<boolean>(false);
     pages = $state<MangaPage[]>([]);
 
@@ -334,7 +337,18 @@ class EditorState {
         this.isTranslating = true;
 
         try {
-            const data = await apiRunTranslation(this.workspaceId, page.pageId, options);
+            const data = await apiRunTranslation(
+                this.workspaceId,
+                page.pageId,
+                options,
+                ({ seconds, half_price }) => {
+                    this.translationWait = {
+                        page,
+                        since: Date.now() - seconds * 1000,
+                        halfPrice: half_price
+                    };
+                }
+            );
             if (data.status === 'success') {
                 page.bubbles = data.bubbles;
                 return Boolean(data.already) && !data.translated && !data.free && !data.skipped;
@@ -344,8 +358,22 @@ class EditorState {
             alert(`Translation failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
         } finally {
             this.isTranslating = false;
+            this.translationWait = null;
         }
         return false;
+    }
+
+    /** Gives up on the running translation, or gets it at full price instead of waiting. */
+    async endTranslationWait(how: 'stop' | 'full-price') {
+        const wait = this.translationWait;
+        if (!this.workspaceId || !wait) return;
+        try {
+            await apiEndTranslationWait(this.workspaceId, wait.page.pageId, how);
+            if (how === 'full-price' && this.translationWait) this.translationWait.halfPrice = false;
+        } catch (error) {
+            console.error('Could not end the wait for a translation:', error);
+            alert('That did not reach the server. Is it still running?');
+        }
     }
 
     async saveBubbles() {

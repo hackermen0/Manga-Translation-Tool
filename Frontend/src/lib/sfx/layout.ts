@@ -186,6 +186,20 @@ function across(spine: SfxSpinePoint[], tilt: number): SfxSpinePoint[] {
 	}));
 }
 
+/** The line pulled straight and turned to this angle, around its middle. */
+function straightened(spine: SfxSpinePoint[], angle: number): SfxSpinePoint[] {
+	const middle = along(spine, 0.5);
+	let passed = -spineLength(spine) / 2;
+	return spine.map((p, i) => {
+		if (i) passed += Math.hypot(p.x - spine[i - 1].x, p.y - spine[i - 1].y);
+		return {
+			x: middle.x + passed * Math.cos(angle),
+			y: middle.y + passed * Math.sin(angle),
+			size: p.size
+		};
+	});
+}
+
 /** How large the letters read: the size of an unstretched letter in the same place. */
 function legibleSize(placed: PlacedLetter[]): number {
 	const sizes = placed
@@ -204,20 +218,22 @@ export function layoutSfx(lines: Letter[][], style: SfxStyle, seed: number): Pla
 
 	const spacing = style.spacing ?? 0;
 	const ratio = (letter: Letter) => letter.ratio;
+	// A sideways word that is set downwards, or level, keeps its length.
+	const down = style.vertical ? spine : straightened(spine, tilt + Math.PI / 2);
+	const level = style.vertical ? across(spine, tilt) : straightened(spine, tilt);
 	const ways = {
-		stacked: () =>
-			inLines(lines, spine, spacing, stackShare, (l, s) => stacked(l, s, tilt), tilt),
-		across: () => inLines(lines, across(spine, tilt), spacing, ratio, running),
-		rotated: () => inLines(lines, spine, spacing, ratio, running)
+		stacked: () => inLines(lines, down, spacing, stackShare, (l, s) => stacked(l, s, tilt), tilt),
+		across: () => inLines(lines, level, spacing, ratio, running),
+		rotated: () => inLines(lines, down, spacing, ratio, running)
 	};
 
 	let placed: PlacedLetter[][];
 	let upright = false; // stacked letters stay upright when the word is bent
-	if (!style.vertical) {
-		placed = ways.rotated();
-	} else if (style.arrange && style.arrange !== 'auto') {
+	if (style.arrange && style.arrange !== 'auto') {
 		placed = ways[style.arrange]();
 		upright = style.arrange === 'stacked';
+	} else if (!style.vertical) {
+		placed = inLines(lines, spine, spacing, ratio, running);
 	} else {
 		// Level words read best, turned ones and tall stacks worst, so size alone
 		// doesn't decide.

@@ -105,7 +105,13 @@ def _main_group(ink: np.ndarray, inside: np.ndarray) -> np.ndarray:
     kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * reach + 1, 2 * reach + 1))
     _, groups = cv2.connectedComponents(cv2.dilate(ink.astype(np.uint8), kernel))
     sizes = np.bincount(groups[ink], minlength=groups.max() + 1)
-    return ink & (sizes >= 0.2 * sizes.max())[groups]
+    large = sizes >= 0.2 * sizes.max()
+    # A small kana, as in プッ, comes last: a small piece below the others, all in the region.
+    bottom = np.nonzero(ink & large[groups])[0].max()
+    within = np.bincount(groups[ink & inside], minlength=len(sizes))
+    for group in np.flatnonzero(~large & (sizes >= 0.1 * sizes.max()) & (within >= 0.97 * sizes)):
+        large[group] = np.nonzero(ink & (groups == group))[0].min() >= bottom
+    return ink & large[groups]
 
 
 def _filled(ink: np.ndarray) -> tuple[np.ndarray, np.ndarray]:

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { apiRunTranslation } from './EditorApi';
+import { apiEndTranslationWait, apiRunTranslation } from './EditorApi';
 import { money, pageCost, type TranslationModel } from './TranslationSettings';
 
 describe('pageCost', () => {
@@ -26,18 +26,33 @@ describe('apiRunTranslation', () => {
 	afterEach(() => vi.unstubAllGlobals());
 
 	it('waits for a slow translation without starting it twice', async () => {
-		const replies = [{ status: 'working' }, { status: 'working' }, { status: 'success' }];
+		const working = { status: 'working', seconds: 25, half_price: true };
+		const replies = [working, working, { status: 'success' }];
+		const onWorking = vi.fn();
 		const fetch = vi.fn(async (_url: string, _init?: RequestInit) =>
 			Response.json(replies.shift())
 		);
 		vi.stubGlobal('fetch', fetch);
 
-		expect(await apiRunTranslation('w', 'p', { bubble_id: 3 })).toEqual({ status: 'success' });
+		expect(await apiRunTranslation('w', 'p', { bubble_id: 3 }, onWorking)).toEqual({
+			status: 'success'
+		});
+		expect(onWorking.mock.calls).toEqual([[working], [working]]);
 		expect(fetch.mock.calls.map(([, init]) => init?.method ?? 'GET')).toEqual([
 			'POST',
 			'GET',
 			'GET'
 		]);
 		expect(fetch.mock.calls[0][1]?.body).toBe('{"bubble_id":3}');
+	});
+
+	it('can be stopped, or finished at full price', async () => {
+		const fetch = vi.fn(async (_url: string, _init?: RequestInit) => Response.json({}));
+		vi.stubGlobal('fetch', fetch);
+		await apiEndTranslationWait('w', 'p', 'stop');
+		await apiEndTranslationWait('w', 'p', 'full-price');
+		expect(
+			fetch.mock.calls.map(([url, init]) => `${init?.method} ${url.split('/page/')[1]}`)
+		).toEqual(['DELETE p/translate', 'POST p/translate/full-price']);
 	});
 });

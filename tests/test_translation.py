@@ -1,3 +1,7 @@
+import json
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
 
 import cv2
@@ -5,6 +9,7 @@ import numpy as np
 import pytest
 
 from translation import settings, translate, usage
+from translation.patience import Patience, Stopped
 from translation.translate import (
     MangaTranslationEngine,
     TranslationError,
@@ -29,12 +34,16 @@ class GeminiError(Exception):
         self.code = code
 
 
+async def no_wait():
+    pass
+
+
 def engine_answering(monkeypatch, *answers, model="gemini-helium", half_price=False):
     """A translator whose Gemini gives these answers in turn, raising any that are errors."""
     answers = iter(answers)
     requests = []
 
-    def generate_content(**request):
+    async def generate_content(**request):
         requests.append(request)
         answer = next(answers)
         if isinstance(answer, Exception):
@@ -47,14 +56,16 @@ def engine_answering(monkeypatch, *answers, model="gemini-helium", half_price=Fa
     engine = MangaTranslationEngine.__new__(MangaTranslationEngine)
     engine.model_name, engine.api_key, engine.requests = model, KEY, requests
     engine.half_price = half_price
-    engine.client = SimpleNamespace(models=SimpleNamespace(generate_content=generate_content))
-    monkeypatch.setattr(translate.time, "sleep", lambda _: None)
+    client = SimpleNamespace(models=SimpleNamespace(generate_content=generate_content))
+    engine._client = lambda connection: client
+    monkeypatch.setattr(translate.asyncio, "sleep", lambda _: no_wait())
     monkeypatch.setattr(
         translate,
         "types",
         SimpleNamespace(
             GenerateContentConfig=lambda **config: config,
             ThinkingConfig=lambda **config: config,
+            HttpOptions=lambda **config: config,
             Part=SimpleNamespace(from_bytes=lambda **part: part),
         ),
     )
@@ -116,6 +127,93 @@ def test_a_busy_server_is_tried_again_before_giving_up(monkeypatch):
     with pytest.raises(TranslationError, match="half-price"):
         engine.translate_page([bubble()])
     assert all(r["config"]["service_tier"] == "flex" for r in engine.requests)
+
+
+def test_all_attempts_share_one_time_limit(monkeypatch):
+    clock = SimpleNamespace(now=0.0)
+    monkeypatch.setattr(translate, "time", SimpleNamespace(monotonic=lambda: clock.now))
+    engine = engine_answering(monkeypatch, *[GeminiError(503)] * 6, half_price=True)
+    ask = engine._ask
+
+    async def ask_slowly(*args, **kwargs):
+        clock.now += 400
+        return await ask(*args, **kwargs)
+
+    engine._ask = ask_slowly
+    with pytest.raises(TranslationError, match="half-price"):
+        engine.translate_page([bubble()])
+    limits = [r["config"]["http_options"]["timeout"] for r in engine.requests]
+    assert limits == [900_000, 500_000, 100_000]
+
+
+@pytest.fixture
+def slow_google(monkeypatch):
+    """A real server at the address of Google, that answers only full-price requests."""
+    asked, hung_up = [], []
+
+    class Google(BaseHTTPRequestHandler):
+        def do_POST(self):
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            asked.append((body.get("serviceTier"), self.headers["X-Server-Timeout"]))
+            if body.get("serviceTier"):
+                self.connection.settimeout(10)
+                hung_up.append(self.connection.recv(1) == b"")
+                return
+            parts = {"content": {"parts": [{"text": "1|Ryuuji"}]}}
+            reply = json.dumps({"candidates": [parts]}).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(reply)))
+            self.end_headers()
+            self.wfile.write(reply)
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Google)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setenv("GOOGLE_GEMINI_BASE_URL", f"http://127.0.0.1:{server.server_port}")
+    yield SimpleNamespace(asked=asked, hung_up=hung_up)
+    server.shutdown()
+    server.server_close()
+
+
+def when(condition, action):
+    def watch():
+        while not condition():
+            time.sleep(0.01)
+        action()
+
+    threading.Thread(target=watch, daemon=True).start()
+
+
+def wait_until(condition):
+    end = time.monotonic() + 5
+    while not condition():
+        assert time.monotonic() < end
+        time.sleep(0.01)
+
+
+def test_a_half_price_wait_can_be_stopped(slow_google):
+    patience = Patience()
+    when(lambda: slow_google.asked, patience.stop)
+    with pytest.raises(Stopped):
+        MangaTranslationEngine(KEY, "gemini-helium", True).translate_page(
+            [bubble()], patience=patience
+        )
+    wait_until(lambda: slow_google.hung_up == [True])
+    assert len(slow_google.asked) == 1
+
+
+def test_a_half_price_wait_can_be_ended_by_paying_full_price(slow_google):
+    patience = Patience()
+    patience.use_full_price()  # nothing is waited for yet, so this does nothing
+    when(lambda: slow_google.asked, patience.use_full_price)
+    texts, spent = MangaTranslationEngine(KEY, "gemini-helium", True).translate_page(
+        [bubble()], patience=patience
+    )
+    assert texts == {1: "Ryuuji"} and spent["half_price"] is False
+    assert slow_google.asked == [("flex", "900"), (None, "180")]
+    wait_until(lambda: slow_google.hung_up == [True])
 
 
 def test_the_key_is_taken_out_of_errors_and_logs(monkeypatch, capsys):

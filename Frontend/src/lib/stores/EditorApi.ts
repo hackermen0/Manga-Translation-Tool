@@ -131,17 +131,25 @@ export async function apiRunOcr(workspaceId: string, pageId: string): Promise<an
     return response.json();
 }
 
+/** How a translation that is still running is doing. */
+export type TranslationProgress = { seconds: number; half_price: boolean };
+
+const translateUrl = (workspaceId: string, pageId: string) =>
+    `${BACKEND_URL}/api/workspace/${workspaceId}/page/${pageId}/translate`;
+
 /**
  * Translates what has no translation yet. `again` asks for the whole page and `bubble_id` for
  * one bubble, even if they are translated already. Half-price requests can take minutes, so the
- * server answers "working" now and then until the translation is done.
+ * server answers "working" now and then, which goes to `onWorking`, until the translation is
+ * done or stopped.
  */
 export async function apiRunTranslation(
     workspaceId: string,
     pageId: string,
-    options: { again?: boolean; bubble_id?: number } = {}
+    options: { again?: boolean; bubble_id?: number } = {},
+    onWorking?: (progress: TranslationProgress) => void
 ): Promise<any> {
-    const url = `${BACKEND_URL}/api/workspace/${workspaceId}/page/${pageId}/translate`;
+    const url = translateUrl(workspaceId, pageId);
     let response = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -154,8 +162,23 @@ export async function apiRunTranslation(
         }
         const data = await response.json();
         if (data.status !== 'working') return data;
+        onWorking?.(data);
         response = await fetch(url);
     }
+}
+
+/** Ends the wait for a translation: by giving up, or by paying the full price for this page. */
+export async function apiEndTranslationWait(
+    workspaceId: string,
+    pageId: string,
+    how: 'stop' | 'full-price'
+): Promise<void> {
+    const url = translateUrl(workspaceId, pageId);
+    const response =
+        how === 'stop'
+            ? await fetch(url, { method: 'DELETE' })
+            : await fetch(`${url}/full-price`, { method: 'POST' });
+    if (!response.ok) throw await failure(response);
 }
 
 /**

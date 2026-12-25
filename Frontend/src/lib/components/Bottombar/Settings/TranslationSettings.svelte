@@ -311,8 +311,8 @@
 							<span class="font-semibold">Translate at half price, but slower</span>
 							<span class="block text-muted">
 								Google does the work when it has room: usually within a minute or two, sometimes up
-								to 15. If it has none, you are told, and never moved to full price. Free keys don't
-								have this and work as usual.
+								to 15. While you wait, you can stop or get that page at full price. You are never moved
+								to full price without asking. Free keys don't have this and work as usual.
 							</span>
 						</span>
 					</label>

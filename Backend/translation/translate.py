@@ -6,24 +6,31 @@ Gemini is asked for the English only, one short line per entry, with thinking tu
 
 from __future__ import annotations
 
+import asyncio
 import re
 import time
 from pathlib import Path
 from typing import Any
 
 from . import settings, usage
+from .patience import FullPriceWanted, Patience, Stopped
 from .plan import box_of
 
 try:
+    import httpx
     from google import genai
     from google.genai import types
 except ImportError:
+    httpx = None
     genai = None
     types = None
 
-TIMEOUT_MS = 180_000
-# Giving up on a half-price request early could mean paying for an answer nobody receives.
-HALF_PRICE_TIMEOUT_MS = 900_000
+# How long a page may take, with all its attempts together. Google aims to answer half-price
+# requests within 15 minutes, and giving up sooner could mean paying for an answer nobody gets.
+PATIENCE_SECONDS = 180
+HALF_PRICE_PATIENCE_SECONDS = 900
+# With less time left than this, a busy Google is not asked again.
+SHORTEST_ATTEMPT_SECONDS = 60
 BUSY_DELAYS = (3, 6, 12, 24)
 HALF_PRICE_BUSY_DELAYS = (5, 10, 20, 40, 60)
 MAX_IMAGE_BYTES = 10_000_000
@@ -171,7 +178,13 @@ def explain_failure(error: Exception, half_price: bool = False) -> str:
         )
     if is_busy(error):
         return "Gemini is overloaded right now. Try again in a few minutes."
-    if "timed out" in details.lower() or "timeout" in type(error).__name__.lower():
+    slow = code == 504 or "timed out" in details.lower() or "timeout" in type(error).__name__.lower()
+    if slow and half_price:
+        return (
+            "Google did not get to this half-price request in time. Try again later, or turn "
+            "off half price in Settings > Translation."
+        )
+    if slow:
         return "Gemini took too long to answer. Try again."
     return details
 
@@ -197,21 +210,35 @@ class MangaTranslationEngine:
         self.api_key = api_key
         self.model_name = model_name
         self.half_price = half_price
-        timeout = HALF_PRICE_TIMEOUT_MS if half_price else TIMEOUT_MS
-        self.client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=timeout))
 
-    def _ask(
-        self, contents: Any, max_output: int, half_price: bool, detail: str | None = None,
-        careful: bool = False, **config: Any,
+    def _client(self, connection: Any) -> Any:
+        # Left to choose, the library uses a connection that sends a request again by itself
+        # when it is lost, and that could be paid for twice.
+        options = types.HttpOptions(httpx_async_client=connection)
+        return genai.Client(api_key=self.api_key, http_options=options).aio
+
+    def _run(self, request: Any) -> tuple[str, dict]:
+        async def connected() -> tuple[str, dict]:
+            async with httpx.AsyncClient() as connection:
+                self.client = self._client(connection)
+                return await request
+
+        return asyncio.run(connected())
+
+    async def _ask(
+        self, contents: Any, max_output: int, half_price: bool, patience: Patience,
+        seconds: float, detail: str | None = None, careful: bool = False, **config: Any,
     ) -> tuple[str, dict]:
         """
         Send one request and return the reply and what it cost. Refused requests are free, so
         a setting the model does not know is dropped and the request sent again.
         """
+        options: dict[str, Any]
         model = settings.find_model(self.model_name)
         thinking = ["low"] if careful else [model["thinking"]] if model else ["minimal", "low"]
         while True:
-            options = dict(config)
+            # Google is told about the time limit too, and stops working when it has passed.
+            options = {**config, "http_options": types.HttpOptions(timeout=int(seconds * 1000))}
             if thinking:
                 options["thinking_config"] = types.ThinkingConfig(thinking_level=thinking[0])
             if detail:
@@ -220,13 +247,17 @@ class MangaTranslationEngine:
                 options["service_tier"] = "flex"
             # A limit, so a reply that goes wrong cannot run up a bill.
             room_to_think = 0 if thinking[:1] == ["minimal"] else 4000
+            patience.half_price = half_price
             try:
-                response = self.client.models.generate_content(
-                    model=self.model_name,
-                    contents=contents,
-                    config=types.GenerateContentConfig(
-                        max_output_tokens=max_output + room_to_think, **options
+                response = await patience.wait(
+                    lambda: self.client.models.generate_content(
+                        model=self.model_name,
+                        contents=contents,
+                        config=types.GenerateContentConfig(
+                            max_output_tokens=max_output + room_to_think, **options
+                        ),
                     ),
+                    seconds,
                 )
                 break
             except Exception as e:
@@ -263,7 +294,7 @@ class MangaTranslationEngine:
     def check(self) -> None:
         """Raise TranslationError unless the key works with the chosen model. Costs about 10 tokens."""
         try:
-            self._ask("Reply: OK", max_output=16, half_price=False)
+            self._run(self._ask("Reply: OK", 16, False, Patience(), PATIENCE_SECONDS))
         except Exception as e:
             raise self._failure(e) from None
 
@@ -274,13 +305,17 @@ class MangaTranslationEngine:
         image_path: Path | None = None,
         context: list[dict] | None = None,
         careful: bool = False,
+        patience: Patience | None = None,
     ) -> tuple[dict[int, str], dict]:
         """
         Translate the entries, given in reading order. Returns the English by bubble id and what
         it cost. Entries Gemini skipped are missing; those with nothing to translate are ''.
         `careful` allows some thinking, which costs more but gets difficult lines right.
+        Through `patience` the user can stop this, which raises Stopped, or get a half-price
+        page at full price after all.
         """
         context = context or []
+        patience = patience or Patience()
         try:
             contents: Any
             if image_path:
@@ -299,26 +334,48 @@ class MangaTranslationEngine:
                 terms=glossary or [],
             )
             length = sum(len(e.get("ja_text") or "") for e in entries)
-            delays = list(HALF_PRICE_BUSY_DELAYS if self.half_price else BUSY_DELAYS)
-            while True:
-                try:
-                    reply, spent = self._ask(
-                        contents,
-                        max_output=300 + 60 * len(entries) + 3 * length,
-                        half_price=self.half_price,
-                        detail=detail,
-                        careful=careful,
-                        system_instruction=instructions,
-                    )
-                    break
-                except Exception as e:
-                    if not is_busy(e) or not delays:
-                        raise
-                    print(f"Gemini is busy. Trying again in {delays[0]}s...")
-                    time.sleep(delays.pop(0))
+            reply, spent = self._run(
+                self._ask_until_answered(
+                    patience,
+                    contents=contents,
+                    max_output=300 + 60 * len(entries) + 3 * length,
+                    detail=detail,
+                    careful=careful,
+                    system_instruction=instructions,
+                )
+            )
             texts = read_answer(reply, {e["id"] for e in entries})
             if not texts:
                 raise TranslationError("Gemini sent back a reply that could not be read. Try again.")
             return texts, spent
+        except Stopped:
+            raise
         except Exception as e:
-            raise self._failure(e, self.half_price) from None
+            raise self._failure(e, patience.half_price) from None
+
+    async def _ask_until_answered(self, patience: Patience, **request: Any) -> tuple[str, dict]:
+        """Ask again while Google is busy, until the time for this page is up."""
+        while True:
+            delays = list(HALF_PRICE_BUSY_DELAYS if self.half_price else BUSY_DELAYS)
+            end = time.monotonic() + (
+                HALF_PRICE_PATIENCE_SECONDS if self.half_price else PATIENCE_SECONDS
+            )
+            try:
+                while True:
+                    try:
+                        return await self._ask(
+                            **request,
+                            half_price=self.half_price,
+                            patience=patience,
+                            seconds=end - time.monotonic(),
+                        )
+                    except Exception as e:
+                        if not is_busy(e) or not delays:
+                            raise
+                        delay = delays.pop(0)
+                        if end - time.monotonic() - delay < SHORTEST_ATTEMPT_SECONDS:
+                            raise
+                    print(f"Gemini is busy. Trying again in {delay}s...")
+                    await patience.wait(lambda: asyncio.sleep(delay), delay + 5)
+            except FullPriceWanted:
+                self.half_price = False
