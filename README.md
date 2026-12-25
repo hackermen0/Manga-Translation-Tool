@@ -16,7 +16,7 @@ Bubblewright turns a raw manga page into a typeset English one. It finds the spe
 
 ## Highlights
 
-- **Custom bubble detector.** YOLOv8m-seg fine-tuned on 8,200+ manga images, reaching 0.981 mask mAP50.
+- **Custom bubble detector.** YOLOv8m-seg fine-tuned on 6,457 manga pages, reaching 0.981 mask mAP50.
 - **Sound effect detection.** A second detector finds text in the artwork, and anything overlapping a bubble is filtered out using the bubble masks.
 - **Erases letters, not artwork.** Only the pixels of the lettering are replaced, so see-through bubbles, outlines and screentone stay as drawn. Plain backgrounds are filled with their own colour, and the rest is redrawn with LaMa.
 - **Healing brush in the browser.** Texture extraction and Poisson blending written from scratch in TypeScript, alongside clone, restore and eraser brushes.
@@ -204,4 +204,4 @@ main.js                      Electron entry point
 
 The code is released under the [GNU AGPL v3.0](LICENSE). Models, data, fonts and artwork have their own terms, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-Built with [Ultralytics YOLO](https://github.com/ultralytics/ultralytics), [MangaOCR](https://github.com/kha-white/manga-ocr), [LaMa](https://github.com/advimman/lama) and [Bits UI](https://www.bits-ui.com/). The bubble detector was trained using [Manga109-s](http://www.manga109.org/).
+Built with [Ultralytics YOLO](https://github.com/ultralytics/ultralytics), [MangaOCR](https://github.com/kha-white/manga-ocr), [LaMa](https://github.com/advimman/lama) and [Bits UI](https://www.bits-ui.com/). The bubble detector was trained using [Manga109-s](http://www.manga109.org/) and the bubble masks of [MangaSegmentation](https://huggingface.co/datasets/MS92/MangaSegmentation).

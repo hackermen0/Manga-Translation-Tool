@@ -65,7 +65,7 @@ def score(predict, crops: LetterCrops, batch: int = 8, workers: int = 0, slack: 
 
 
 def gold_crops(pages: list[dict], images: Path) -> LetterCrops:
-    """Crops around the hand-painted lettering only."""
+    """Crops around the lettering whose masks a person painted or chose."""
     crops = LetterCrops(pages, images, augment=False)
     crops.items = [
         (page, index) for page, index in crops.items if crops.pages[page]["letters"][index]["gold"]

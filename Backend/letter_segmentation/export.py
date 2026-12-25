@@ -1,4 +1,4 @@
-"""Score the trained model on hand-painted masks, and export it to ONNX.
+"""Score the trained model on masks checked by hand, and export it to ONNX.
 
     python -m letter_segmentation.export --index index --images images --run run_full
 
@@ -39,7 +39,8 @@ def main() -> None:
     parser.add_argument("--index", type=Path, required=True)
     parser.add_argument("--images", type=Path, required=True)
     parser.add_argument("--run", type=Path, required=True, help="folder written by train")
-    parser.add_argument("--limit", type=int, help="score only this many pieces of lettering")
+    parser.add_argument("--limit", type=int, default=1500, help="pieces of lettering to score")
+    parser.add_argument("--earlier", type=Path, help="an exported model to score as well")
     args = parser.parse_args()
 
     model = LetterNet(pretrained=False)
@@ -71,34 +72,42 @@ def main() -> None:
     pages = load_index(args.index / "test.jsonl")
     crops, by_hand = gold_crops(pages, args.images), True
     if not crops.items:
-        # Not every book has hand-painted masks. The rest were made by a model,
+        # Not every book has checked masks. The rest were made by a model,
         # so they are a weaker proof, which the report has to say.
         crops, by_hand = LetterCrops(pages, args.images, augment=False), False
-        crops.items = crops.items[:: max(1, len(crops.items) // 1000)]
-    if args.limit:
-        crops.items = crops.items[:: max(1, len(crops.items) // args.limit)]
+    chosen = []
+    for kind in ("text", "sfx"):
+        items = [(p, i) for p, i in crops.items if crops.pages[p]["letters"][i]["kind"] == kind]
+        chosen += items[:: max(1, -(-2 * len(items) // args.limit))]
+    crops.items = chosen
     seconds = []
 
-    def by_model(planes: torch.Tensor, kinds: list[str]) -> torch.Tensor:
-        masks = []
-        for one in planes.numpy():
-            began = time.perf_counter()
-            marked = session.run(None, {"planes": one[None]})[0][0, 0] > 0
-            seconds.append(time.perf_counter() - began)
-            # Grown as the app grows it, and as the rules grow theirs.
-            kernel = np.ones((2 * GROW + 1, 2 * GROW + 1), np.uint8)
-            masks.append(cv2.dilate(marked.astype(np.uint8), kernel))
-        return torch.from_numpy(np.stack(masks))
+    def by_model(session):
+        def predict(planes: torch.Tensor, kinds: list[str]) -> torch.Tensor:
+            masks = []
+            for one in planes.numpy():
+                began = time.perf_counter()
+                marked = session.run(None, {"planes": one[None]})[0][0, 0] > 0
+                seconds.append(time.perf_counter() - began)
+                # Grown as the app grows it, and as the rules grow theirs.
+                kernel = np.ones((2 * GROW + 1, 2 * GROW + 1), np.uint8)
+                masks.append(cv2.dilate(marked.astype(np.uint8), kernel))
+            return torch.from_numpy(np.stack(masks))
+
+        return predict
 
     report = {
         "scored": len(crops),
-        "against_hand_painted_masks": by_hand,
+        "against_checked_masks": by_hand,
         # Both add a border around letters, which is not held against them.
-        "model": score(by_model, crops, slack=GROW + 1),
+        "model": score(by_model(session), crops, slack=GROW + 1),
         "rules": score(by_rules, crops, slack=GROW + 1),
         "seconds_per_crop": round(float(np.median(seconds)), 3) if seconds else None,
         "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
     }
+    if args.earlier:
+        earlier = onnxruntime.InferenceSession(str(args.earlier), providers=["CPUExecutionProvider"])
+        report["earlier"] = score(by_model(earlier), crops, slack=GROW + 1)
     (args.run / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps(report, indent=2))
     print(f"Wrote {path} ({path.stat().st_size / 1e6:.1f} MB)")

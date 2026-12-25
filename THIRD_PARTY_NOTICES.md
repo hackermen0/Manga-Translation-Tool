@@ -18,6 +18,8 @@ If you offer a modified version of this app over a network, AGPL-3.0 requires yo
 
 The bubble detector was trained using the Manga109-s dataset. The dataset may not be passed on to third parties, so no pages from it are included here. Request access from [manga109.org](http://www.manga109.org/).
 
+Its bubble masks come from [MangaSegmentation](https://huggingface.co/datasets/MS92/MangaSegmentation), Copyrighted by Minshan Xie. That page allows academic and commercial use with credit, but the annotation files name CC BY-NC 4.0, which is non-commercial. Check with its authors before commercial use.
+
 ## Demo artwork
 
 The images in `docs/images/` show pages from [*Pepper&Carrot*](https://www.peppercarrot.com) episodes 26, 34 and 35 by David Revoy, in the Japanese translation by guruguru. They are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The Japanese lettering was replaced with an English translation made in Bubblewright, and the images were cropped and resized.

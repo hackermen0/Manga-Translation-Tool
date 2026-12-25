@@ -1,9 +1,12 @@
-"""Turn the Manga109 Segmentation labels into small per-page files for training.
+"""Turn the Manga Layout labels into small per-page files for training.
 
-    python -m letter_segmentation.prepare --labels annotations --images images --output index
+    python -m letter_segmentation.prepare --labels manga109 --images images \
+        --extra western western/images --output index
 
 Only pages whose image is present are kept, so with Manga109-s the labels of the
 other books are dropped. The published split is kept: no book is in two splits.
+`--extra` adds comics drawn at another size, for training and validation. The older
+Manga109 Segmentation labels work too.
 """
 
 import argparse
@@ -14,7 +17,18 @@ from pathlib import Path
 from PIL import Image
 
 LETTERING = {1: "text", 2: "sfx"}
-GOLD = "gold_zenodo_refined"  # painted by hand; the other masks were made by models
+PAGE_HEIGHT = 1170  # px, of every Manga109 page
+
+
+def is_checked(attributes: dict) -> bool:
+    """Whether a person painted or chose the mask, or it comes from the drawing itself."""
+    review = attributes.get("mask_review") or ""
+    return (
+        attributes.get("quality_tier") == "gold_zenodo_refined"
+        # "Settled" ones were clear enough to need no review.
+        or (review.startswith("sfx convention") and "settled" not in review)
+        or "svg_id" in attributes
+    )
 
 
 def check_size(path: Path, image: dict) -> None:
@@ -28,13 +42,20 @@ def check_size(path: Path, image: dict) -> None:
         )
 
 
-def convert(coco: dict, images: Path) -> list[dict]:
+def convert(coco: dict, images: Path, extra: bool = False) -> list[dict]:
     """One record per page: its file, and each piece of lettering on it."""
     pages = {}
     for image in coco["images"]:
         if (images / image["file_name"]).exists():
             check_size(images / image["file_name"], image)
-            pages[image["id"]] = {"file": image["file_name"], "book": image["book"], "letters": []}
+            # An absolute path stays one when joined to the folder of the other pages.
+            file = str((images / image["file_name"]).resolve()) if extra else image["file_name"]
+            pages[image["id"]] = {
+                "file": file,
+                "book": image.get("book") or image["kind"],
+                "scale": PAGE_HEIGHT / max(image["width"], image["height"]) if extra else 1.0,
+                "letters": [],
+            }
     for item in coco["annotations"]:
         page, kind = pages.get(item["image_id"]), LETTERING.get(item["category_id"])
         attributes = item["attributes"]
@@ -45,9 +66,11 @@ def convert(coco: dict, images: Path) -> list[dict]:
                 "kind": kind,
                 "box": [round(value) for value in item["bbox"]],
                 "outline": attributes.get("human_polygon"),
-                # Boxed but not masked, so its pixels must not count as background.
-                "mask": item["segmentation"] if attributes.get("has_mask", True) else None,
-                "gold": attributes.get("quality_tier") == GOLD,
+                # Unsure or not masked, so its pixels must not count as background.
+                "mask": item["segmentation"]
+                if attributes.get("has_mask", True) and not item.get("iscrowd")
+                else None,
+                "gold": is_checked(attributes),
             }
         )
     return list(pages.values())
@@ -57,6 +80,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--labels", type=Path, required=True, help="folder of *.coco.json")
     parser.add_argument("--images", type=Path, required=True, help="Manga109-s images folder")
+    parser.add_argument(
+        "--extra", type=Path, nargs=2, metavar=("LABELS", "IMAGES"), help="more comics, such as western"
+    )
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
 
@@ -66,10 +92,14 @@ def main() -> None:
             pages = convert(json.load(file), args.images)
         if not pages:
             raise SystemExit(f"No pages of the {split} books were found in {args.images}")
+        more = args.extra and args.extra[0] / f"{split}.coco.json"
+        if more and more.exists():
+            with more.open(encoding="utf-8") as file:
+                pages += convert(json.load(file), args.extra[1], extra=True)
         with (args.output / f"{split}.jsonl").open("w", encoding="utf-8") as file:
             file.writelines(json.dumps(page) + "\n" for page in pages)
         counts = Counter(
-            (item["kind"], "by hand" if item["gold"] else "by model")
+            (item["kind"], "checked" if item["gold"] else "by model")
             for page in pages
             for item in page["letters"]
         )

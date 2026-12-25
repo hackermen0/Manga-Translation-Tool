@@ -55,8 +55,9 @@ Most wrong meanings start as misread Japanese. The translator only gets the text
 
 - [ ] **Train the letter-finding model** on Kaggle or Colab ([instructions](Backend/letter_segmentation/README.md)), for lettering over busy artwork
   - [x] Rehearse the whole notebook on stand-in pages, and let it fetch the code, pages and fonts by itself
-  - [ ] Ask for access to [Manga109-s](https://huggingface.co/datasets/hal-utokyo/Manga109-s) on Hugging Face (the 2026 release; masks do not fit older ones)
-  - [ ] Run the notebook
+  - [x] Ask for access to [Manga109-s](https://huggingface.co/datasets/hal-utokyo/Manga109-s) on Hugging Face (the 2026 release; masks do not fit older ones)
+  - [ ] First run, on the older masks (`full`), as a baseline. The trial went well
+  - [ ] Second run, with checked masks and more comics from [Manga Layout](https://huggingface.co/datasets/mayocream/manga-layout) (`layout`), compared with the first
   - [ ] Bring back `letter_segmentation.onnx` and `report.json`
   - [ ] Compare with the current rules, and use the model only if it does better
 - [ ] Keep drawn caption boxes when clearing their text (the box around ずっと裏にいた on page 7 was lost)
@@ -125,8 +126,29 @@ Keeping it cheap: characters and speakers are worked out on the user's computer,
 
 Possible starting points, checked on 25 December 2026:
 
-- [Magi v2 and v3](https://huggingface.co/ragavsachdeva/magiv2) already group characters, link speakers and name them across a chapter. Free for personal, research and non-commercial use only; anything else needs the author's permission. Good for a trial, but the terms do not fit shipping it under the AGPL
+- [Magi v2 and v3](https://huggingface.co/ragavsachdeva/magiv2) already group characters, link speakers and name them across a chapter. Free for personal, research and non-commercial use only; anything else needs the author's permission. Its training pages include 1.5 million from MangaDex, with no sign that the artists agreed. Use it only privately, to compare our own model with; do not ship it, and do not train on its output
 - [Manga109Dialog](https://github.com/manga109/public-annotations) has 132,692 pairs of speaker and text, under CC BY 4.0, for training our own model. The pages come separately, from Manga109-s
+- Plan: train our own on Manga109-s. Its annotations mark faces and bodies with the name of each character, which covers recognising them, and Manga109Dialog covers who says what
+
+## 9. Publish the models on Hugging Face
+
+Under a Bubblewright organisation, so people who find the models find the app too.
+
+- [x] Create the [`bubblewright`](https://huggingface.co/bubblewright) organisation
+- [ ] Make a Bubblewright logo for it, and for the app, whose icon is still the default Svelte one
+- [ ] **Speech bubble model.** Does not need to wait for the letter model. `python huggingface/build.py FOLDER` makes the files to upload
+  - [x] Licence: AGPL-3.0, because it was trained with Ultralytics YOLO
+  - [x] Test pages: 13 volumes, none of them among the 72 it was trained on (mask mAP50 0.981, mAP50-95 0.904)
+  - [x] Take the Kaggle folder name out of the file's training record
+  - [x] Model page, example picture and ONNX version
+  - [ ] Ask the authors of [MangaSegmentation](https://huggingface.co/datasets/MS92/MangaSegmentation) which licence counts: their page allows commercial use with credit, but the files say non-commercial. Left for now, as their page looks inactive; our page warns about it
+  - [x] [Published](https://huggingface.co/bubblewright/manga-speech-bubble-segmentation) on 25 December 2026
+- [ ] **Letter model.** Only if it beats the current rules, with the scores from `report.json`
+  - [ ] Licence: our own network and code, so a freer one such as Apache-2.0 is possible. Credit the sources of the masks. Some of them come from MangaSegmentation, so its licence question has to be settled first
+- [ ] For both: state clearly that Manga109-s was used (its terms require it), never include its pages, and show examples on Pepper&Carrot pages (CC BY 4.0)
+- [ ] For both: an ONNX version, a short example to copy, known limits, and a link to the app
+- [ ] A free online demo (Hugging Face Space) where people can try a page in the browser
+- [ ] Let `download_models.py` fetch from there, keeping the checksums
 
 ## Done
 

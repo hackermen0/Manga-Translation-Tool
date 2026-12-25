@@ -12,7 +12,7 @@ from torch.utils.data import Dataset
 SIZE = 512
 IGNORE = 255  # pixels left out of the loss
 POKE = 24  # px a letter may stick out of its region, as in inpainting/text_mask.py
-GOLD_WEIGHT = 4.0  # how much more often hand-painted lettering is shown
+GOLD_WEIGHT = 4.0  # how much more often lettering with a checked mask is shown
 KANA = "アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホバビブベボドゴギグガザジズゾッャュョンーぁあいうかがきくけこさしすせそただちっつてとどなにぬねのはばひふぶへほまみむめもやゆよらりるれろわん！？…"
 
 
@@ -49,7 +49,7 @@ class LetterCrops(Dataset):
         self.fonts = sorted(p for p in Path(fonts).glob("*.[ot]t[cf]")) if fonts else []
 
     def weights(self) -> list[float]:
-        """How often to draw each item: sound effects and hand-painted ones more."""
+        """How often to draw each item: sound effects and checked ones more."""
         letters = [self.pages[page]["letters"][index] for page, index in self.items]
         kinds = {kind: max(1, sum(i["kind"] == kind for i in letters)) for kind in ("text", "sfx")}
         return [(GOLD_WEIGHT if i["gold"] else 1.0) / kinds[i["kind"]] for i in letters]
@@ -64,16 +64,18 @@ class LetterCrops(Dataset):
         # Seeded by the item when scoring, so every run sees the same crops.
         rng = np.random.default_rng(None if self.augment else number)
         source = read_image(str(self.images / record["file"]))
+        scale = record.get("scale", 1.0)
         x, y, w, h = item["box"]
         centre = np.array([x + w / 2, y + h / 2])
         if self.augment:
-            centre += rng.uniform(-SIZE / 5, SIZE / 5, 2)
+            centre += rng.uniform(-SIZE / 5, SIZE / 5, 2) / scale
 
-        window = crop_window(centre, source.shape)
+        window = crop_window(centre, source.shape, scale)
         image = take(source, window)
         target = np.zeros((SIZE, SIZE), np.uint8)
         busy = np.zeros((SIZE, SIZE), np.uint8)  # wherever any lettering is boxed
-        for other in record["letters"]:
+        # Those without a mask first, so they never hide one that has.
+        for other in sorted(record["letters"], key=lambda letter: letter["mask"] is not None):
             draw_region(busy, other, window)
             if not touches(other["box"], window):
                 continue
@@ -100,26 +102,33 @@ class LetterCrops(Dataset):
         return to_input(image, region), target.astype(np.int64)
 
 
-def crop_window(centre, shape) -> tuple[int, int]:
-    """Left and top of a crop around `centre`, kept on the page where it fits."""
-    left, top = (int(round(value - SIZE / 2)) for value in centre)
+def crop_window(centre, shape, scale: float = 1.0) -> tuple[int, int, int]:
+    """Left, top and side of a crop around `centre`, kept on the page where it fits.
+    It is SIZE px wide once the page is scaled."""
+    side = round(SIZE / scale)
+    left, top = (int(round(value - side / 2)) for value in centre)
     height, width = shape[:2]
-    return min(max(left, 0), max(width - SIZE, 0)), min(max(top, 0), max(height - SIZE, 0))
+    return min(max(left, 0), max(width - side, 0)), min(max(top, 0), max(height - side, 0)), side
 
 
 def take(array: np.ndarray, window) -> np.ndarray:
-    left, top = window
-    part = array[top : top + SIZE, left : left + SIZE]
-    bottom, right = SIZE - part.shape[0], SIZE - part.shape[1]
-    return np.ascontiguousarray(
-        cv2.copyMakeBorder(part, 0, bottom, 0, right, cv2.BORDER_CONSTANT, value=(255,) * 3 if array.ndim == 3 else 0)
+    """The crop, SIZE px wide. A mask has 1 on letters."""
+    left, top, side = window
+    part = array[top : top + side, left : left + side]
+    bottom, right = side - part.shape[0], side - part.shape[1]
+    colour = array.ndim == 3
+    part = cv2.copyMakeBorder(
+        part if colour else part * 255, 0, bottom, 0, right, cv2.BORDER_CONSTANT, value=(255,) * 3 if colour else 0
     )
+    if side != SIZE:
+        part = cv2.resize(part, (SIZE, SIZE), interpolation=cv2.INTER_AREA)
+    return np.ascontiguousarray(part if colour else (part > 100).astype(np.uint8))
 
 
 def touches(box, window) -> bool:
     x, y, w, h = box
-    left, top = window
-    return x < left + SIZE and x + w > left and y < top + SIZE and y + h > top
+    left, top, side = window
+    return x < left + side and x + w > left and y < top + side and y + h > top
 
 
 def draw_region(canvas, item, window, value: int = 255, rng=None) -> None:
@@ -127,7 +136,7 @@ def draw_region(canvas, item, window, value: int = 255, rng=None) -> None:
     x, y, w, h = item["box"]
     shapes = item["outline"] or [[x, y, x + w, y, x + w, y + h, x, y + h]]
     for shape in shapes:
-        points = np.array(shape, np.float32).reshape(-1, 2) - window
+        points = (np.array(shape, np.float32).reshape(-1, 2) - window[:2]) * (SIZE / window[2])
         if rng is not None:
             middle = points.mean(axis=0)
             points = middle + (points - middle) * rng.uniform(0.95, 1.3)
@@ -194,6 +203,9 @@ def vary(image, region, target, rng):
         # As if enlarged from a small scan, which many pages people bring are.
         small = cv2.resize(image, None, fx=(f := rng.uniform(0.45, 0.9)), fy=f, interpolation=cv2.INTER_AREA)
         image = cv2.resize(small, (SIZE, SIZE), interpolation=cv2.INTER_CUBIC)
+    if rng.random() < 0.5:
+        # Most pages people bring are not in colour, but some training comics are.
+        image = cv2.cvtColor(cv2.cvtColor(image, cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR)
     levels = image.astype(np.float32) * rng.uniform(0.8, 1.0) + rng.uniform(0, 40)
     image = np.clip(levels, 0, 255).astype(np.uint8)
     if rng.random() < 0.5:
