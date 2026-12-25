@@ -2,6 +2,7 @@
 	import { editorState, historyManager } from '$lib';
 	import { DEFAULT_TYPESET_STYLE } from '$lib/stores/Editor.svelte';
 	import { layoutBubble } from '$lib/export/bubbleLayout';
+	import { letteringSize } from '$lib/stores/LetteringSize.svelte';
 	import { fontOf } from '$lib/export/textLayout';
 	import { renderSfx } from '$lib/sfx/renderSfx';
 	import type { MangaBubble } from '$lib/stores/Editor.svelte';
@@ -29,7 +30,7 @@
 	function layOut(bubble: MangaBubble) {
 		fontsVersion;
 		const page = { width: intrinsicWidth, height: intrinsicHeight };
-		return layoutBubble(bubble, editorState.activePage!.bubbles, page);
+		return layoutBubble(bubble, editorState.activePage!.bubbles, page, letteringSize.scale);
 	}
 
 	function drawSfx(bubble: MangaBubble) {

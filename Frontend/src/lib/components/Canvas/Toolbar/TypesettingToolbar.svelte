@@ -2,7 +2,8 @@
 	import { Scissors, MousePointer2, Move, Type, Pencil, Trash2 } from '@lucide/svelte';
 	import { editorState, DEFAULT_TYPESET_STYLE } from '$lib/stores/Editor.svelte';
 	import type { MangaBubble } from '$lib/stores/Editor.svelte';
-	import { splitShape } from '$lib/export/splitShape';
+	import { getBBox } from '$lib/export/textLayout';
+	import { splitInTwo, splitShape } from '$lib/export/splitShape';
 
 	let isSplitting = $state(false);
 	let splitText1 = $state('');
@@ -15,19 +16,9 @@
 
 	function handleStartSplit() {
 		if (!activeBubble) return;
-		const text = activeBubble.en_text || '';
-		const lines = text.split('\n');
-		if (lines.length >= 2) {
-			const mid = Math.ceil(lines.length / 2);
-			splitText1 = lines.slice(0, mid).join('\n');
-			splitText2 = lines.slice(mid).join('\n');
-		} else {
-			const words = text.split(/\s+/);
-			const mid = Math.ceil(words.length / 2);
-			splitText1 = words.slice(0, mid).join(' ');
-			splitText2 = words.slice(mid).join(' ');
-		}
-		splitDirection = 'vertical';
+		[splitText1, splitText2] = splitInTwo(activeBubble.en_text || '');
+		const { width, height } = getBBox(activeBubble.points);
+		splitDirection = width > height ? 'horizontal' : 'vertical';
 		isSplitting = true;
 	}
 
@@ -45,6 +36,7 @@
 			points: points1,
 			ja_text: activeBubble.ja_text,
 			en_text: splitText1,
+			is_sfx: activeBubble.is_sfx,
 			typeset: activeBubble.typeset ? { ...activeBubble.typeset } : { ...DEFAULT_TYPESET_STYLE }
 		};
 
@@ -53,6 +45,7 @@
 			points: points2,
 			ja_text: '',
 			en_text: splitText2,
+			is_sfx: activeBubble.is_sfx,
 			typeset: activeBubble.typeset ? { ...activeBubble.typeset } : { ...DEFAULT_TYPESET_STYLE }
 		};
 
@@ -77,7 +70,7 @@
 				
 				<!-- Bubble 1 Text -->
 				<div class="flex flex-col gap-1">
-					<span class="text-[10px] font-bold uppercase text-faint">Bubble 1 (Top/Left)</span>
+					<span class="text-[10px] font-bold uppercase text-faint">Read first ({splitDirection === 'vertical' ? 'top' : 'right'})</span>
 					<textarea
 						bind:value={splitText1}
 						class="border-line w-full resize-none rounded-lg border bg-surface px-2 py-1.5 text-xs text-ink focus:outline-accent focus:ring-1 focus:ring-accent"
@@ -88,7 +81,7 @@
 
 				<!-- Bubble 2 Text -->
 				<div class="flex flex-col gap-1">
-					<span class="text-[10px] font-bold uppercase text-faint">Bubble 2 (Bottom/Right)</span>
+					<span class="text-[10px] font-bold uppercase text-faint">Read second ({splitDirection === 'vertical' ? 'bottom' : 'left'})</span>
 					<textarea
 						bind:value={splitText2}
 						class="border-line w-full resize-none rounded-lg border bg-surface px-2 py-1.5 text-xs text-ink focus:outline-accent focus:ring-1 focus:ring-accent"

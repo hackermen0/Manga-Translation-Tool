@@ -68,17 +68,24 @@ function widened(points: Point[], left: number, right: number): Point[] {
 	];
 }
 
-/** Where a bubble's text goes on the page. `bubbles` are all those on it. */
+/**
+ * Where a bubble's text goes on the page. `bubbles` are all those on it, and `scale` is how
+ * large automatic text is, from the user's settings.
+ */
 export function layoutBubble(
 	bubble: MangaBubble,
 	bubbles: MangaBubble[],
-	page: PageSize
+	page: PageSize,
+	scale: number
 ): Lettering {
 	const style = bubble.typeset ?? DEFAULT_TYPESET_STYLE;
-	const plain = layoutLettering(bubble.en_text, bubble.points, style, page);
-	if (!maySpread(style) || plain.pieces.length === 0) return plain;
-
 	const normal = normalFontSize(page);
+	const layOut = (points: Point[], upTo: number, scale = 1) =>
+		layoutLettering(bubble.en_text, points, style, page, upTo, scale);
+	if (!maySpread(style)) return layOut(bubble.points, normal, scale);
+	const plain = layOut(bubble.points, normal);
+	if (plain.pieces.length === 0) return plain;
+
 	const room = roomBeside(bubble, bubbles, page);
 	const largest = Math.max(
 		plain.fontSize,
@@ -89,21 +96,15 @@ export function layoutBubble(
 		fontSize / normal +
 		0.35 * Math.min(1, box.width / box.height) -
 		0.15 * pieces.filter(({ text }) => /[^-]-$/.test(text)).length;
-	let best = { lettering: plain, worth: worth(plain) };
+	let best = { points: bubble.points, upTo: normal, worth: worth(plain) };
 	for (let step = 1; step * SPREAD_STEP <= MOST_SPREAD; step++) {
 		const reach = step * SPREAD_STEP * normal;
 		const left = Math.min(reach, room.left);
 		const right = Math.min(reach, room.right);
 		if (Math.max(left, right) < reach - SPREAD_STEP * normal) break; // no more room
-		const lettering = layoutLettering(
-			bubble.en_text,
-			widened(bubble.points, left, right),
-			style,
-			page,
-			largest
-		);
-		const value = worth(lettering) - step * STEP_COST;
-		if (value > best.worth) best = { lettering, worth: value };
+		const points = widened(bubble.points, left, right);
+		const value = worth(layOut(points, largest)) - step * STEP_COST;
+		if (value > best.worth) best = { points, upTo: largest, worth: value };
 	}
-	return best.lettering;
+	return layOut(best.points, best.upTo, scale);
 }

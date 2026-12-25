@@ -14,6 +14,7 @@
 		disabled?: boolean;
 		href?: string;
 		title?: string;
+		'aria-pressed'?: boolean;
 		type?: 'button' | 'submit';
 	}
 

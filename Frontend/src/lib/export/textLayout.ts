@@ -35,6 +35,11 @@ const NORMAL_SIZE = 20;
 const SMALLEST = 0.45;
 /** Width to height that blocks of English look best at, where the shape leaves a choice. */
 const GOOD_ASPECT = 1.4;
+/**
+ * In a shape at least this many times as wide as it is tall, text stays on one line if that
+ * takes no more than this share of the width.
+ */
+const FLAT = { shape: 1.8, line: 0.92 };
 /** Shortest word that may be split between syllables. */
 const SPLIT_LETTERS = 7;
 /**
@@ -252,6 +257,7 @@ function setAt(
 ): Block | null {
 	const pitch = size * style.lineHeight;
 	const box = getBBox(points);
+	const shape = box.width / Math.max(box.height, 1);
 	const margin = fit === 'margin' ? size * 0.25 : 0;
 	const least = 1 + parts.slice(0, -1).filter((p) => p.then === 'newline').length;
 	const most = fit === 'box' ? Infinity : Math.floor(box.height / pitch) + 1;
@@ -278,8 +284,11 @@ function setAt(
 				return { text: lineOf(parts, from, end - 1), length: measure(from, end - 1) };
 			});
 			const width = Math.max(...lines.map((line) => line.length), 1);
+			if (count === 1 && shape >= FLAT.shape && width <= rooms[0] * FLAT.line) {
+				return { lines, centre, cost: set.cost };
+			}
 			const aspect = width / (count * pitch);
-			const wanted = Math.sqrt((GOOD_ASPECT * box.width) / box.height);
+			const wanted = Math.max(shape, Math.sqrt(GOOD_ASPECT * shape));
 			const tall = fit === 'box' ? Math.max(0, (count * pitch) / box.height - 1) * 20 : 0;
 			// Someone who breaks lines by hand wants no more breaks than needed.
 			const extra = least > 1 ? count - least : 0;
@@ -290,13 +299,18 @@ function setAt(
 	return found;
 }
 
-/** Places the text in the shape at the style's size, or the best automatic one up to `normal`. */
+/**
+ * Places the text in the shape at the style's size, or the best automatic one up to `normal`.
+ * `scale` then makes automatic text smaller, to leave more space around it. The line breaks stay,
+ * unless it now fits on one line of a flat shape.
+ */
 export function layoutLettering(
 	typed: string,
 	shape: Point[],
 	style: TypesetStyle,
 	page: { width: number; height: number },
-	normal = normalFontSize(page)
+	normal = normalFontSize(page),
+	scale = 1
 ): Lettering {
 	const vertical = style.writingMode === 'vertical';
 	// Lettering is always drawn in capitals, which are wider than the typed text.
@@ -338,6 +352,13 @@ export function layoutLettering(
 		return null;
 	};
 
+	/** For a size set by hand, where touching the edge is better than a split word. */
+	const fitAnyhow = (size: number) =>
+		[whole, hyphens, split].reduce<Block | null>(
+			(found, parts) => found ?? at(size, parts) ?? at(size, parts, 'edge'),
+			null
+		) ?? at(size, whole, 'box')!;
+
 	let size = style.fontSize;
 	let block: Block | null = null;
 	if (!text) return { fontSize: size, pieces: [], box: getBBox(shape) };
@@ -354,13 +375,22 @@ export function layoutLettering(
 		}
 		size = chosen?.size ?? smallest;
 		block = chosen?.block ?? null;
+		if (scale !== 1) {
+			block ??= fitAnyhow(size);
+			const smaller = Math.min(size, Math.max(smallest, Math.round(2 * size * scale) / 2));
+			const again = box.width >= FLAT.shape * box.height ? at(smaller, whole) : null;
+			if (again?.lines.length === 1) {
+				block = again;
+			} else {
+				block.lines = block.lines.map(({ text, length }) => {
+					const spaces = [...text].length * spacing;
+					return { text, length: ((length - spaces) * smaller) / size + spaces };
+				});
+			}
+			size = smaller;
+		}
 	}
-	// At a size that was set by hand, touching the edge is better than a split word.
-	block ??=
-		[whole, hyphens, split].reduce<Block | null>(
-			(found, parts) => found ?? at(size, parts) ?? at(size, parts, 'edge'),
-			null
-		) ?? at(size, whole, 'box')!;
+	block ??= fitAnyhow(size);
 
 	const { lines, centre } = block;
 	const pitch = size * style.lineHeight;

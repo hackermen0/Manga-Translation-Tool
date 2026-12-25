@@ -3,6 +3,7 @@ import { BACKEND_URL } from '$lib/config';
 import { DEFAULT_TYPESET_STYLE, type MangaPage, type TypesetStyle } from '$lib/stores/EditorTypes';
 import { renderSfx } from '$lib/sfx/renderSfx';
 import { createStrokeCanvas, drawStrokes } from './strokes';
+import { letteringSize } from '$lib/stores/LetteringSize.svelte';
 import { layoutBubble } from './bubbleLayout';
 import { fontOf, getBBox, type LetteringPiece } from './textLayout';
 
@@ -98,10 +99,13 @@ function drawLettering(ctx: CanvasRenderingContext2D, page: MangaPage) {
 				continue;
 			}
 
-			const { fontSize, pieces } = layoutBubble(bubble, page.bubbles, {
-				width: ctx.canvas.width,
-				height: ctx.canvas.height
-			});
+			const { width, height } = ctx.canvas;
+			const { fontSize, pieces } = layoutBubble(
+				bubble,
+				page.bubbles,
+				{ width, height },
+				letteringSize.scale
+			);
 			ctx.save();
 			ctx.font = fontOf(style, fontSize);
 			ctx.letterSpacing = `${style.letterSpacing ?? 0}px`;

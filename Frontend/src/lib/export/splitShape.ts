@@ -1,8 +1,11 @@
-/** Cuts a bubble's outline in two, so text in each half keeps to the real shape. */
+/** Cuts a bubble in two: its outline, so text in each half keeps to the real shape, and its text. */
 import type { Point } from '$lib/stores/EditorTypes';
 import { getBBox } from './textLayout';
 
-/** Top and bottom halves for `vertical`, left and right for `horizontal`. */
+/**
+ * The halves in the order manga is read: top and bottom for `vertical`, right and left for
+ * `horizontal`.
+ */
 export function splitShape(
 	points: Point[],
 	direction: 'vertical' | 'horizontal'
@@ -10,7 +13,7 @@ export function splitShape(
 	if (direction === 'horizontal') {
 		const flip = ({ x, y }: Point) => ({ x: y, y: x });
 		const [left, right] = splitShape(points.map(flip), 'vertical');
-		return [left.map(flip), right.map(flip)];
+		return [right.map(flip), left.map(flip)];
 	}
 	const box = getBBox(points);
 	// Joined bubbles meet where the outline is narrowest, which is seldom the exact middle.
@@ -22,6 +25,30 @@ export function splitShape(
 		if (width < least * 0.95) [cut, least] = [y, width];
 	}
 	return [clip(points, cut, -1), clip(points, cut, 1)];
+}
+
+/**
+ * The text for each half: cut where a line was broken by hand, else between the two sentences
+ * nearest the middle, else in the middle.
+ */
+export function splitInTwo(text: string): [string, string] {
+	const lines = text.trim().split('\n');
+	if (lines.length > 1) {
+		const middle = Math.ceil(lines.length / 2);
+		return [lines.slice(0, middle).join('\n'), lines.slice(middle).join('\n')];
+	}
+	const words = text.trim().split(/\s+/);
+	const middle = words.length / 2;
+	let cut = Math.ceil(middle);
+	let nearest = Infinity;
+	words.slice(0, -1).forEach((word, i) => {
+		const distance = Math.abs(i + 1 - middle);
+		// Not after "...", which is often a pause inside a sentence.
+		if (/(?<!\.\.)[.!?~\u2026]["'\u201D\u2019)]*$/.test(word) && distance < nearest) {
+			[cut, nearest] = [i + 1, distance];
+		}
+	});
+	return [words.slice(0, cut).join(' '), words.slice(cut).join(' ')];
 }
 
 /** How much of the line at `y` is inside the outline. */

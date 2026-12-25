@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_TYPESET_STYLE, type TypesetStyle } from '$lib/stores/EditorTypes';
 import { drawPieces } from './renderPage';
-import { splitShape } from './splitShape';
+import { splitInTwo, splitShape } from './splitShape';
 import { getBBox, layoutLettering, normalFontSize, splitText, toFontText } from './textLayout';
 
 describe('getBBox', () => {
@@ -144,6 +144,30 @@ describe('layoutLettering', () => {
 		}
 	});
 
+	it('leaves more space on every side when scaled, with the same lines', () => {
+		const shape = oval(100, 100);
+		const text = 'you always look great but still';
+		const full = layoutLettering(text, shape, style, page);
+		const less = layoutLettering(text, shape, style, page, undefined, 0.8);
+		expect(less.fontSize).toBeCloseTo(0.8 * full.fontSize, 0);
+		expect(lines(less)).toEqual(lines(full));
+		const edges = ({ box }: typeof full) => [
+			box.x,
+			box.y,
+			100 - box.x - box.width,
+			100 - box.y - box.height
+		];
+		edges(less).forEach((space, i) => expect(space).toBeGreaterThan(edges(full)[i] + 2));
+	});
+
+	it('scales automatic text only, and never until it is hard to read', () => {
+		const hand = { ...style, autoFit: false, fontSize: 30 };
+		expect(layoutLettering('hey', box(100, 100), hand, page, undefined, 0.6).fontSize).toBe(30);
+		const tiny = layoutLettering('what a day', box(20, 20), style, page);
+		const scaled = layoutLettering('what a day', box(20, 20), style, page, undefined, 0.6);
+		expect(scaled.fontSize).toBe(tiny.fontSize);
+	});
+
 	it('splits a word only when that makes the text much larger', () => {
 		expect(lines(layoutLettering('because', box(50, 100), style, page))).toEqual(['BE-', 'CAUSE']);
 		expect(lines(layoutLettering('because', box(66, 100), style, page))).toEqual(['BECAUSE']);
@@ -165,6 +189,23 @@ describe('layoutLettering', () => {
 		const result = layoutLettering('what a day', box(40, 40), hand, page);
 		expect(result.fontSize).toBe(30);
 		expect(lines(result).join(' ')).toBe('WHAT A DAY');
+	});
+
+	it('keeps text on one line in a flat box when it fits comfortably', () => {
+		// 12 letters of 0.6em: a name in a box on a character card.
+		for (const fontSize of [8, 11, 14, 19]) {
+			const hand = { ...style, autoFit: false, fontSize };
+			expect(lines(layoutLettering('Ritsu Osanai', box(168, 42), hand, page))).toHaveLength(1);
+		}
+		expect(lines(layoutLettering('Ritsu Osanai', box(168, 42), style, page))).toHaveLength(1);
+		expect(lines(layoutLettering('Ritsu Osanai', box(80, 80), style, page))).toHaveLength(2);
+	});
+
+	it('goes back to one line when smaller text makes that possible', () => {
+		const flat = box(118, 60);
+		expect(lines(layoutLettering('Ritsu Osanai', flat, style, page))).toHaveLength(2);
+		const less = layoutLettering('Ritsu Osanai', flat, style, page, undefined, 0.8);
+		expect(lines(less)).toEqual(['RITSU OSANAI']);
 	});
 
 	it('keeps line breaks typed by hand', () => {
@@ -218,8 +259,48 @@ describe('splitShape', () => {
 			{ x: 100, y: 80 },
 			{ x: 0, y: 80 }
 		];
-		const [left, right] = splitShape(square, 'horizontal').map(getBBox);
+		const [right, left] = splitShape(square, 'horizontal').map(getBBox);
 		expect(left).toEqual({ x: 0, y: 0, width: 50, height: 80 });
 		expect(right).toEqual({ x: 50, y: 0, width: 50, height: 80 });
+	});
+
+	it('gives the right half first, since manga is read from right to left', () => {
+		// Two boxes that touch, the right one a little higher.
+		const boxes = [
+			[282, 49],
+			[429, 54],
+			[429, 221],
+			[282, 221],
+			[276, 270],
+			[122, 270],
+			[122, 114],
+			[279, 110]
+		].map(([x, y]) => ({ x, y }));
+		const [first, second] = splitShape(boxes, 'horizontal').map(getBBox);
+		expect(first.x).toBeGreaterThan(second.x + second.width - 1);
+	});
+});
+
+describe('splitInTwo', () => {
+	it('cuts between sentences rather than in the middle of one', () => {
+		const first = "I feel safer when there's a clear-cut answer.";
+		const second = 'If I keep piling them up, my future evaluation will go up too.';
+		expect(splitInTwo(`${first} ${second}`)).toEqual([first, second]);
+		expect(splitInTwo('What?! "No way!" I am going home now')).toEqual([
+			'What?! "No way!"',
+			'I am going home now'
+		]);
+	});
+
+	it('cuts in the middle when there is only one sentence', () => {
+		expect(splitInTwo("I'm going to... have a peaceful life!")).toEqual([
+			"I'm going to... have",
+			'a peaceful life!'
+		]);
+		expect(splitInTwo('Huh?')).toEqual(['Huh?', '']);
+	});
+
+	it('uses line breaks typed by hand', () => {
+		expect(splitInTwo('So. Pretty\nright')).toEqual(['So. Pretty', 'right']);
 	});
 });

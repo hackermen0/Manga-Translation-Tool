@@ -78,18 +78,25 @@ describe('layoutBubble', () => {
 	const narrow = [500, 100, 36, 277];
 
 	it('makes a caption in a narrow column wider, larger and with fewer lines', () => {
-		const plain = layoutBubble(region(1, narrow, text, { ...CAPTION, spread: false }), [], PAGE);
-		const wide = layoutBubble(region(1, narrow, text, CAPTION), [], PAGE);
+		const plain = layoutBubble(region(1, narrow, text, { ...CAPTION, spread: false }), [], PAGE, 1);
+		const wide = layoutBubble(region(1, narrow, text, CAPTION), [], PAGE, 1);
 		expect(wide.fontSize).toBeGreaterThan(1.2 * plain.fontSize);
 		expect(wide.fontSize).toBeLessThanOrEqual(1.4 * plain.fontSize);
 		expect(wide.pieces.length).toBeLessThan(plain.pieces.length);
 		expect(wide.box.x + wide.box.width / 2).toBeCloseTo(518);
 	});
 
+	it('spreads a caption the same way at every size', () => {
+		const caption = region(1, narrow, text, CAPTION);
+		const [full, less] = [1, 0.8].map((scale) => layoutBubble(caption, [], PAGE, scale));
+		expect(less.fontSize).toBeLessThan(full.fontSize);
+		expect(less.pieces.map((p) => p.text)).toEqual(full.pieces.map((p) => p.text));
+	});
+
 	it('never runs into a bubble', () => {
 		const caption = region(1, narrow, text, CAPTION);
 		const bubbles = [caption, region(2, [560, 100, 90, 200]), region(3, [380, 200, 100, 90])];
-		const { box } = layoutBubble(caption, bubbles, PAGE);
+		const { box } = layoutBubble(caption, bubbles, PAGE, 1);
 		expect(box.x).toBeGreaterThanOrEqual(480);
 		expect(box.x + box.width).toBeLessThanOrEqual(560);
 	});
@@ -98,7 +105,7 @@ describe('layoutBubble', () => {
 		const roomy = region(1, [500, 100, 200, 100], 'So happy', CAPTION);
 		const speech = region(2, narrow, text);
 		for (const bubble of [roomy, speech]) {
-			expect(layoutBubble(bubble, [], PAGE)).toEqual(
+			expect(layoutBubble(bubble, [], PAGE, 1)).toEqual(
 				layoutLettering(bubble.en_text, bubble.points, bubble.typeset!, PAGE)
 			);
 		}

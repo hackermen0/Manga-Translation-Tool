@@ -5,6 +5,7 @@
     import { themeState } from "$lib";
     import { capitalize } from "$lib/utils";
     import { Appearance, Theme } from "$lib/enums/Theme";
+    import LetteringSettings from "./LetteringSettings.svelte";
     import TranslationSettings from "./TranslationSettings.svelte";
     import TranslationUsage from "./TranslationUsage.svelte";
 
@@ -46,7 +47,7 @@
 				{/snippet}
     		</Popover.Trigger>
             <Popover.Portal>
-                <Popover.Content class="bg-background-light border-2 border-primary-border z-10 p-4 rounded-lg min-w-80">
+                <Popover.Content class="bg-background-light border-2 border-primary-border z-[60] p-4 rounded-lg min-w-80">
                     <div class="flex flex-col gap-2">
                         <div>
                             <span class="font-semibold">Settings</span>
@@ -79,6 +80,11 @@
                         </div>
                         <Separator.Root orientation={"horizontal"} class="w-full h-[2px] shrink-0 bg-control"/>
                         <div class="flex flex-col gap-2 w-full">
+                            <span class="font-semibold">Lettering</span>
+                            <LetteringSettings />
+                        </div>
+                        <Separator.Root orientation={"horizontal"} class="w-full h-[2px] shrink-0 bg-control"/>
+                        <div class="flex flex-col gap-2 w-full">
                             <span class="font-semibold">Appearance</span>
                             <div>
                                 <Popover.Root>
@@ -91,7 +97,7 @@
                                         {/snippet}
                                     </Popover.Trigger>
                                     <Popover.Portal>
-                                        <Popover.Content class="bg-background-light border-2 border-primary-border z-10 p-4 w-full rounded-lg translate-x-54 translate-y-24">
+                                        <Popover.Content class="bg-background-light border-2 border-primary-border z-[60] p-4 w-full rounded-lg translate-x-54 translate-y-24">
                                             <div class="flex flex-col gap-3">
                                                 <Button variant={`${themeState.appearance === 'system' ? 'secondary' : 'ghost'}`} onclick={() => themeState.setAppearance(Appearance.System)}>System</Button>
                                                 <Button variant={`${themeState.appearance === 'light' ? 'secondary' : 'ghost'}`} onclick={() => themeState.setAppearance(Appearance.Light)}>Light</Button>
@@ -115,7 +121,7 @@
                                             {/snippet}
                                         </Popover.Trigger>
                                         <Popover.Portal>
-                                            <Popover.Content class="bg-background-light border-2 border-primary-border z-10 p-4 w-full rounded-lg translate-x-72 translate-y-24">
+                                            <Popover.Content class="bg-background-light border-2 border-primary-border z-[60] p-4 w-full rounded-lg translate-x-72 translate-y-24">
                                                 <div class="grid grid-cols-3 gap-3">
                                                     {#each themes as theme}
                                                         <Button

@@ -16,7 +16,9 @@
 	import { Button, editorState, historyManager } from '$lib';
 	import { DEFAULT_TYPESET_STYLE } from '$lib/stores/Editor.svelte';
 	import { imageState } from '$lib/stores/Image.svelte';
+	import { layerStateManager } from '$lib/stores/LayerStateManager.svelte';
 	import { layoutBubble, maySpread } from '$lib/export/bubbleLayout';
+	import { letteringSize } from '$lib/stores/LetteringSize.svelte';
 	import { withLookOf } from '$lib/sfx/style';
 	import { Separator } from 'bits-ui';
 	import SfxStyleSection from './SfxStyleSection.svelte';
@@ -265,11 +267,14 @@
 	let shownFontSize = $derived.by(() => {
 		fontsVersion;
 		const style = activeBubble?.typeset ?? DEFAULT_TYPESET_STYLE;
-		const page = imageState.layerList[0];
+		// Every page visited has its own image, so not just the first one.
+		const layer = layerStateManager.layerList.find(({ name }) => name === 'Original Image');
+		const page = layer?.imageID ? imageState.images[layer.imageID] : undefined;
 		if (!activeBubble?.en_text?.trim() || !style.autoFit || style.sfx || !page?.width) {
 			return style.fontSize;
 		}
-		return layoutBubble(activeBubble, editorState.activePage!.bubbles, page).fontSize;
+		const { bubbles } = editorState.activePage!;
+		return layoutBubble(activeBubble, bubbles, page, letteringSize.scale).fontSize;
 	});
 
 	/** Turning it off keeps the size on screen, as a start for adjusting by hand. */
