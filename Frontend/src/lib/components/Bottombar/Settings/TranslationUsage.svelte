@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Dialog } from 'bits-ui';
-	import { Loader2 } from '@lucide/svelte';
+	import Loader2 from '@lucide/svelte/icons/loader-2';
 	import { loadUsage, money, type TranslationUsage } from '$lib/stores/TranslationSettings';
 
 	let { open = $bindable(false) }: { open?: boolean } = $props();

@@ -1,18 +1,16 @@
 <script lang="ts">
-	import {
-		Type,
-		ChevronRight,
-		ChevronLeft,
-		ScanText,
-		Loader2,
-		RotateCcw,
-		AlignLeft,
-		AlignCenter,
-		AlignRight,
-		Bold,
-		Move,
-		Italic
-	} from '@lucide/svelte';
+	import Type from '@lucide/svelte/icons/type';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+	import ScanText from '@lucide/svelte/icons/scan-text';
+	import Loader2 from '@lucide/svelte/icons/loader-2';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+	import AlignLeft from '@lucide/svelte/icons/align-left';
+	import AlignCenter from '@lucide/svelte/icons/align-center';
+	import AlignRight from '@lucide/svelte/icons/align-right';
+	import Bold from '@lucide/svelte/icons/bold';
+	import Move from '@lucide/svelte/icons/move';
+	import Italic from '@lucide/svelte/icons/italic';
 	import { Button, editorState, historyManager } from '$lib';
 	import { DEFAULT_TYPESET_STYLE } from '$lib/stores/Editor.svelte';
 	import { imageState } from '$lib/stores/Image.svelte';

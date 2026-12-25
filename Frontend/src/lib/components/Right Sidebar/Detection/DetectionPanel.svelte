@@ -1,5 +1,11 @@
 <script lang="ts">
-	import { ScanText, Loader2, Sparkles, Hand, Trash2, Pencil, Plus } from '@lucide/svelte';
+	import ScanText from '@lucide/svelte/icons/scan-text';
+	import Loader2 from '@lucide/svelte/icons/loader-2';
+	import Sparkles from '@lucide/svelte/icons/sparkles';
+	import Hand from '@lucide/svelte/icons/hand';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Plus from '@lucide/svelte/icons/plus';
 	import { Button, editorState } from '$lib';
 	import { Separator } from 'bits-ui';
 	import SfxSwitch from '../SfxSwitch.svelte';

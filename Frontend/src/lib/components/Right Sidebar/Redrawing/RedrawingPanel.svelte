@@ -1,5 +1,8 @@
 <script lang="ts">
-	import { Eraser, Loader2, ScanText, Sparkles } from '@lucide/svelte';
+	import Eraser from '@lucide/svelte/icons/eraser';
+	import Loader2 from '@lucide/svelte/icons/loader-2';
+	import ScanText from '@lucide/svelte/icons/scan-text';
+	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import { Button, editorState } from '$lib';
 	import { Separator } from 'bits-ui';
 

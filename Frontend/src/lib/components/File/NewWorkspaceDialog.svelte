@@ -2,7 +2,7 @@
 	import { Button } from '$lib';
 	import { editorState } from '$lib/stores/Editor.svelte';
 	import { apiCreateWorkspace } from '$lib/stores/EditorApi';
-	import { Loader2 } from '@lucide/svelte';
+	import Loader2 from '@lucide/svelte/icons/loader-2';
 
 	interface Props {
 		/** Pages for the new workspace. The dialog is open while this is not empty. */

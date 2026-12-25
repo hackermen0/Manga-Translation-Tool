@@ -12,7 +12,7 @@ PARTS = {
     "Speech bubble finder": ["speech_bubble_detector.onnx"],
     "Japanese reader": ["manga_ocr_encoder.onnx", "manga_ocr_decoder.onnx", "manga_ocr_vocab.txt"],
     "Sound effect finder": ["text_detector.onnx"],
-    "Artwork cleaner": ["lama_manga_dynamic.onnx"],
+    "Artwork cleaner": ["letter_segmentation.onnx", "lama_manga_dynamic.onnx"],
 }
 SPARE_BYTES = 100_000_000  # left free on the drive
 

@@ -1,5 +1,8 @@
 <script lang="ts">
-    import { PenTool, Move, MousePointer2, Trash2 } from '@lucide/svelte';
+    import PenTool from '@lucide/svelte/icons/pen-tool';
+    import Move from '@lucide/svelte/icons/move';
+    import MousePointer2 from '@lucide/svelte/icons/mouse-pointer-2';
+    import Trash2 from '@lucide/svelte/icons/trash-2';
     import { editorState } from '$lib/stores/Editor.svelte';
 </script>
 

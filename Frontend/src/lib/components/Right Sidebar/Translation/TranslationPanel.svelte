@@ -1,7 +1,13 @@
 <script lang="ts">
 	import SfxSwitch from '../SfxSwitch.svelte';
 	import TranslationWait from './TranslationWait.svelte';
-	import { Languages, Scan, ChevronRight, ChevronLeft, Loader2, RotateCcw, ScanText } from '@lucide/svelte';
+	import Languages from '@lucide/svelte/icons/languages';
+	import Scan from '@lucide/svelte/icons/scan';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+	import Loader2 from '@lucide/svelte/icons/loader-2';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+	import ScanText from '@lucide/svelte/icons/scan-text';
 	import { Button, GlossaryButton, editorState, historyManager } from '$lib';
 	import { Separator } from 'bits-ui';
 

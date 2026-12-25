@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { Loader2, Sparkles } from '@lucide/svelte';
+	import Loader2 from '@lucide/svelte/icons/loader-2';
+	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import { Button, editorState, historyManager } from '$lib';
 	import { currentFill, withFill, type SfxFill } from '$lib/sfx/style';
 	import SfxSwitch from '../SfxSwitch.svelte';

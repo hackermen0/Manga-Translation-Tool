@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { CheckCircle, Loader2, Download } from '@lucide/svelte';
+	import CheckCircle from '@lucide/svelte/icons/check-circle';
+	import Loader2 from '@lucide/svelte/icons/loader-2';
+	import Download from '@lucide/svelte/icons/download';
 	import { editorState, Button } from '$lib';
 	import { Separator } from 'bits-ui';
 

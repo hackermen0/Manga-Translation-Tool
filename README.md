@@ -82,7 +82,7 @@ cd Bubblewright
 python -m venv .venv
 source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-python Backend/download_models.py    # fetches any missing models (626 MB in all)
+python Backend/download_models.py    # fetches any missing models (647 MB in all)
 
 # Frontend
 cd Frontend
@@ -157,6 +157,7 @@ python pipeline.py --image page.jpg --inpaint-model none --output-dir output
 |---|---|---|
 | `speech_bubble_detector.onnx` | Bubble segmentation | [Trained for this project](https://huggingface.co/bubblewright/manga-speech-bubble-segmentation) |
 | `text_detector.onnx` | Text in artwork | [deepghs/AnimeText_yolo](https://huggingface.co/deepghs/AnimeText_yolo) (YOLO12m) |
+| `letter_segmentation.onnx` | Finding the letters to erase | [Trained for this project](https://huggingface.co/bubblewright/manga-letter-segmentation) |
 | `lama_manga_dynamic.onnx` | Redrawing artwork behind lettering | [ogkalu/lama-manga-onnx-dynamic](https://huggingface.co/ogkalu/lama-manga-onnx-dynamic) |
 | `manga_ocr_*` (3 files) | Reading Japanese text | [kha-white/manga-ocr-base](https://huggingface.co/kha-white/manga-ocr-base), converted with `huggingface/build_reader.py` |
 
@@ -197,7 +198,6 @@ main.js                      Electron entry point
 
 ## Known limits and roadmap
 
-- [ ] Publish the [model that finds letters](Backend/letter_segmentation/README.md) over busy artwork. Without its file, rules find them: they can miss thin handwriting without a white edge and erase dark details next to the letters
 - [ ] Split joined bubbles automatically (currently a manual tool)
 - [ ] Filter out background signs that are detected as sound effects
 - [ ] Automatic checks for text overflow and missing translations ([ideas](docs/qc-tab-ideas.md))
@@ -207,4 +207,4 @@ main.js                      Electron entry point
 
 The code is released under the [GNU AGPL v3.0](LICENSE). Models, data, fonts and artwork have their own terms, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-Built with [Ultralytics YOLO](https://github.com/ultralytics/ultralytics), [MangaOCR](https://github.com/kha-white/manga-ocr), [LaMa](https://github.com/advimman/lama) and [Bits UI](https://www.bits-ui.com/). The bubble detector was trained using [Manga109-s](http://www.manga109.org/) and the bubble masks of [MangaSegmentation](https://huggingface.co/datasets/MS92/MangaSegmentation).
+Built with [Ultralytics YOLO](https://github.com/ultralytics/ultralytics), [MangaOCR](https://github.com/kha-white/manga-ocr), [LaMa](https://github.com/advimman/lama) and [Bits UI](https://www.bits-ui.com/). The bubble and letter models were trained using [Manga109-s](http://www.manga109.org/), with bubble masks from [MangaSegmentation](https://huggingface.co/datasets/MS92/MangaSegmentation) and letter masks from [Manga Layout](https://huggingface.co/datasets/mayocream/manga-layout).

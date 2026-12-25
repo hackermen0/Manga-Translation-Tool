@@ -2,19 +2,17 @@
 	import { Button, Open, historyManager } from '$lib';
 	import { editorState } from '$lib/stores/Editor.svelte';
 	import { Separator } from 'bits-ui';
-	import {
-		Languages,
-		Paintbrush,
-		Type,
-		CheckCircle,
-		Save,
-		FolderOpen,
-		Undo,
-		Redo,
-		Rocket,
-		ScanText,
-		Loader2
-	} from '@lucide/svelte';
+	import Languages from '@lucide/svelte/icons/languages';
+	import Paintbrush from '@lucide/svelte/icons/paintbrush';
+	import Type from '@lucide/svelte/icons/type';
+	import CheckCircle from '@lucide/svelte/icons/check-circle';
+	import Save from '@lucide/svelte/icons/save';
+	import FolderOpen from '@lucide/svelte/icons/folder-open';
+	import Undo from '@lucide/svelte/icons/undo';
+	import Redo from '@lucide/svelte/icons/redo';
+	import Rocket from '@lucide/svelte/icons/rocket';
+	import ScanText from '@lucide/svelte/icons/scan-text';
+	import Loader2 from '@lucide/svelte/icons/loader-2';
 
 	const sections = [
 		{ id: 'detection', name: 'Detection', icon: ScanText },

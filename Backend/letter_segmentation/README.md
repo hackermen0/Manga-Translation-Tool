@@ -1,6 +1,6 @@
 # Letter segmentation
 
-A small model that marks which pixels are lettering inside a region drawn around a bubble or sound effect. The app uses it when `Backend/models/letter_segmentation.onnx` is there; the rules in [`inpainting/text_mask.py`](../inpainting/text_mask.py) then only complete letters it marked partly. Without the file, the rules do all the work, but they miss thin handwriting and sometimes mark dark artwork.
+A small model that marks which pixels are lettering inside a region drawn around a bubble or sound effect. The app [downloads it from Hugging Face](https://huggingface.co/bubblewright/manga-letter-segmentation) to `Backend/models/letter_segmentation.onnx`; the rules in [`inpainting/text_mask.py`](../inpainting/text_mask.py) then only complete letters it marked partly. Without the file, the rules do all the work, but they miss thin handwriting and sometimes mark dark artwork.
 
 Scores of the run of 25 December 2026, on 1,127 pieces of lettering checked by hand, from books it never saw:
 

@@ -1,6 +1,11 @@
 <script lang="ts">
 	import { Dialog } from 'bits-ui';
-	import { CircleAlert, CircleCheck, KeyRound, Loader2, Trash2, TriangleAlert } from '@lucide/svelte';
+	import CircleAlert from '@lucide/svelte/icons/circle-alert';
+	import CircleCheck from '@lucide/svelte/icons/circle-check';
+	import KeyRound from '@lucide/svelte/icons/key-round';
+	import Loader2 from '@lucide/svelte/icons/loader-2';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import { Button } from '$lib';
 	import {
 		deleteKey,

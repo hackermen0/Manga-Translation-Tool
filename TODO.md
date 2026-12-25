@@ -59,7 +59,7 @@ Most wrong meanings start as misread Japanese. The translator only gets the text
   - [x] Full run, with checked masks and more comics from [Manga Layout](https://huggingface.co/datasets/mayocream/manga-layout) (`layout`)
   - [x] Bring back `letter_segmentation.onnx` and `report.json`
   - [x] Compare with the rules: overlap with the checked masks went from 0.75 to 0.92 for text and from 0.59 to 0.81 for sound effects. The app uses the model, and the rules complete letters it marked only partly
-  - [ ] Let `download_models.py` fetch it, once it is published. Until then it has to be put into `Backend/models/` by hand, and the rules are used without it
+  - [x] Let the app and `download_models.py` fetch it
 - [x] Keep drawn caption boxes when clearing their text (the box around ずっと裏にいた on page 7 was lost)
 - [ ] White letters on black are still partly missed when thin or packed closely (距離 and …… in the black burst on page 20)
 
@@ -153,10 +153,10 @@ Under a Bubblewright organisation, so people who find the models find the app to
   - [x] Model page, example picture and ONNX version
   - [ ] Ask the authors of [MangaSegmentation](https://huggingface.co/datasets/MS92/MangaSegmentation) which licence counts: their page allows commercial use with credit, but the files say non-commercial. Left for now, as their page looks inactive; our page warns about it
   - [x] [Published](https://huggingface.co/bubblewright/manga-speech-bubble-segmentation) on 25 December 2026
-- [ ] **Letter model.** It beats the rules, so it can be published, with the scores from `report.json`
-  - [ ] Licence: our own network and code, so a freer one such as Apache-2.0 is possible. Credit the sources of the masks. Some of them come from MangaSegmentation, so its licence question has to be settled first
-- [ ] For both: state clearly that Manga109-s was used (its terms require it), never include its pages, and show examples on Pepper&Carrot pages (CC BY 4.0)
-- [ ] For both: an ONNX version, a short example to copy, known limits, and a link to the app
+- [x] **Letter model.** [Published](https://huggingface.co/bubblewright/manga-letter-segmentation) on 26 December 2026, with its scores and the sources of its masks
+  - [ ] Licence: AGPL-3.0 for now, like the app. It is our own network and code, so a freer one such as Apache-2.0 is possible once the MangaSegmentation question is settled
+- [x] For both: state clearly that Manga109-s was used (its terms require it), never include its pages, and show examples on Pepper&Carrot pages (CC BY 4.0)
+- [x] For both: an ONNX version, a short example to copy, known limits, and a link to the app
 - [ ] A free online demo (Hugging Face Space) where people can try a page in the browser
 - [x] Upload the converted [Japanese reader](https://huggingface.co/bubblewright/manga-ocr-onnx), crediting kha-white (Apache-2.0), and a bubble model that takes any page size. `download_models.py` fetches both from there, with checksums
 

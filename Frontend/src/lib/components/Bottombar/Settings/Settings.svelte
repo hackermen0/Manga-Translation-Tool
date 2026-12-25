@@ -1,6 +1,7 @@
 <script lang="ts">
     import { Button } from "$lib";
-    import { Settings, ChevronRight } from "@lucide/svelte";
+    import Settings from "@lucide/svelte/icons/settings";
+    import ChevronRight from "@lucide/svelte/icons/chevron-right";
     import { Popover, Separator } from 'bits-ui';
     import { themeState } from "$lib";
     import { capitalize } from "$lib/utils";

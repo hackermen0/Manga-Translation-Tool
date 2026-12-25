@@ -28,6 +28,10 @@ BUBBLES_URL = (
     "https://huggingface.co/bubblewright/manga-speech-bubble-segmentation/resolve/"
     "61bfef4a0c3cc438793dcfcaeaa5297ccc851ff8"
 )
+LETTERS_URL = (
+    "https://huggingface.co/bubblewright/manga-letter-segmentation/resolve/"
+    "c1290413bc22c4d934c05f04410e9d73a1b2841b"
+)
 READER_URL = (
     "https://huggingface.co/bubblewright/manga-ocr-onnx/resolve/"
     "5f4c82c8cca9abed01f415c0f7638371c93e29d2"
@@ -46,6 +50,12 @@ MODELS = {
         "url": f"{REPOSITORY_URL}/text_detector.onnx",
         "sha256": "c1ab3098b067ffa0368d9a52520e5e5b20faacd25a780aa9405e743f788b29db",
         "size": 80709725,
+    },
+    # Trained for this project with Backend/letter_segmentation.
+    "letter_segmentation.onnx": {
+        "url": f"{LETTERS_URL}/manga-letter-segmentation.onnx",
+        "sha256": "70e6e4f4236aea0578bcdb58c41891dfb7dbbc28844f38157e6b5a73bf7d192e",
+        "size": 20232788,
     },
     # LaMa fine-tuned on manga, dynamic input size (Apache-2.0).
     "lama_manga_dynamic.onnx": {

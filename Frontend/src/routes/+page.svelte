@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
-	import { ImageOff, Loader2, Plus } from '@lucide/svelte';
+	import ImageOff from '@lucide/svelte/icons/image-off';
+	import Loader2 from '@lucide/svelte/icons/loader-2';
+	import Plus from '@lucide/svelte/icons/plus';
 	import { editorState } from '$lib';
 	import { BACKEND_URL } from '$lib/config';
 	import {

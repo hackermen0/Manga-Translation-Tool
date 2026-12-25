@@ -37,7 +37,9 @@
 	import { SortableContext, arrayMove } from '@dnd-kit-svelte/sortable';
 	import LayerCard from './LayerCard.svelte';
 	import { editorState, layerStateManager } from '$lib';
-	import { Layers, Plus, Pencil } from '@lucide/svelte';
+	import Layers from '@lucide/svelte/icons/layers';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Pencil from '@lucide/svelte/icons/pencil';
 	import { onMount } from 'svelte';
 
 	onMount(() => {

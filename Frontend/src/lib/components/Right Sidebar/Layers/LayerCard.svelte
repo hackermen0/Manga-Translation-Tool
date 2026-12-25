@@ -11,7 +11,14 @@
 </script>
 
 <script lang="ts">
-    import { Eye, EyeOff, Lock, LockOpen, Trash2, GripVertical, Image as ImageIcon, PenTool } from "@lucide/svelte";
+    import Eye from "@lucide/svelte/icons/eye";
+    import EyeOff from "@lucide/svelte/icons/eye-off";
+    import Lock from "@lucide/svelte/icons/lock";
+    import LockOpen from "@lucide/svelte/icons/lock-open";
+    import Trash2 from "@lucide/svelte/icons/trash-2";
+    import GripVertical from "@lucide/svelte/icons/grip-vertical";
+    import ImageIcon from "@lucide/svelte/icons/image";
+    import PenTool from "@lucide/svelte/icons/pen-tool";
     import { Button } from "$lib";
     import { layerStateManager } from "$lib";
     import { useSortable } from "@dnd-kit-svelte/sortable";

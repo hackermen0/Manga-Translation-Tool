@@ -20,7 +20,9 @@
 	} from '$lib/stores/EditorApi';
 	import { ACCEPTED_IMAGE_TYPES } from './images';
 	import NewWorkspaceDialog from './NewWorkspaceDialog.svelte';
-	import { FolderOpen, Plus, Loader2 } from '@lucide/svelte';
+	import FolderOpen from '@lucide/svelte/icons/folder-open';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Loader2 from '@lucide/svelte/icons/loader-2';
 
 	let fileInput = $state<HTMLInputElement | null>(null);
 	let { buttonName, variant, size, icon }: Props = $props();

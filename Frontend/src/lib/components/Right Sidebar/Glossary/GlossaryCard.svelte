@@ -1,6 +1,7 @@
 <script>
 
-	import { MoveRight, Trash2 } from "@lucide/svelte";
+	import MoveRight from "@lucide/svelte/icons/move-right";
+	import Trash2 from "@lucide/svelte/icons/trash-2";
     import { Button } from "$lib";
     import { glossaryStateManager } from "$lib";
 

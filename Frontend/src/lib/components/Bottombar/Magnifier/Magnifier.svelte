@@ -1,7 +1,8 @@
 <script lang="ts">
 	import Display from './Display.svelte';
 	import { Button } from '$lib';
-	import { ZoomIn, ZoomOut } from '@lucide/svelte';
+	import ZoomIn from '@lucide/svelte/icons/zoom-in';
+	import ZoomOut from '@lucide/svelte/icons/zoom-out';
 	import { zoomState } from '$lib';
 </script>
 

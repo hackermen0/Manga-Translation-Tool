@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { Upload, Plus } from '@lucide/svelte';
+	import Upload from '@lucide/svelte/icons/upload';
+	import Plus from '@lucide/svelte/icons/plus';
 	import { Button } from '$lib';
 	import { imageState, zoomState, layerStateManager, editorState } from '$lib';
 	import { Open } from '$lib';

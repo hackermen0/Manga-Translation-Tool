@@ -73,7 +73,7 @@ def get_lama_session():
 
 def get_letter_finder():
     """The model that finds lettering, or None without its file: then rules find it."""
-    return _open_letter_finder() if LETTER_FINDER_WEIGHTS.exists() else None
+    return _open_letter_finder() if is_present(LETTER_FINDER_WEIGHTS.name) else None
 
 
 @lru_cache(maxsize=None)

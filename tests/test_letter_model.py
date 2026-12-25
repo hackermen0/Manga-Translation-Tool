@@ -107,10 +107,10 @@ def test_sound_effects_are_measured_from_the_letters_found():
     assert all(abs(point["x"] - 66) < 4 for point in style["spine"])
 
 
-def test_the_model_is_optional(tmp_path, monkeypatch):
-    weights = tmp_path / "letters.onnx"
-    monkeypatch.setattr(dependencies, "LETTER_FINDER_WEIGHTS", weights)
+def test_the_model_is_optional(monkeypatch):
+    present = []
+    monkeypatch.setattr(dependencies, "is_present", lambda name: name in present)
     monkeypatch.setattr(dependencies, "_open_letter_finder", lambda: "finder")
     assert dependencies.get_letter_finder() is None
-    weights.touch()  # downloaded while the server runs
+    present.append(dependencies.LETTER_FINDER_WEIGHTS.name)  # downloaded while the server runs
     assert dependencies.get_letter_finder() == "finder"

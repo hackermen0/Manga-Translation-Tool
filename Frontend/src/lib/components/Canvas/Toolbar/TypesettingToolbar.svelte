@@ -1,5 +1,10 @@
 <script lang="ts">
-	import { Scissors, MousePointer2, Move, Type, Pencil, Trash2 } from '@lucide/svelte';
+	import Scissors from '@lucide/svelte/icons/scissors';
+	import MousePointer2 from '@lucide/svelte/icons/mouse-pointer-2';
+	import Move from '@lucide/svelte/icons/move';
+	import Type from '@lucide/svelte/icons/type';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { editorState, DEFAULT_TYPESET_STYLE } from '$lib/stores/Editor.svelte';
 	import type { MangaBubble } from '$lib/stores/Editor.svelte';
 	import { getBBox } from '$lib/export/textLayout';

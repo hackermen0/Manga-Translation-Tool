@@ -1,7 +1,10 @@
 <script lang="ts">
     import { Dialog, Separator } from 'bits-ui';
     import { Button, GlossaryCard } from '$lib';
-    import { BookOpen, Download, Upload, Plus } from '@lucide/svelte';
+    import BookOpen from '@lucide/svelte/icons/book-open';
+    import Download from '@lucide/svelte/icons/download';
+    import Upload from '@lucide/svelte/icons/upload';
+    import Plus from '@lucide/svelte/icons/plus';
 
     import { glossaryStateManager } from "$lib";
 

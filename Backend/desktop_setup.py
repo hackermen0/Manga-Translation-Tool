@@ -1,6 +1,6 @@
 """Fetch every model the installed app needs, reporting progress as lines of JSON.
 
-    {"step": "models", "done": 12.5, "total": 626.4}      in megabytes
+    {"step": "models", "done": 12.5, "total": 646.7}      in megabytes
 
 The app runs this once, after installing the Python packages. Whatever is already
 on disk is kept, so running it again goes on after a lost connection.

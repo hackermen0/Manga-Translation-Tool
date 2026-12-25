@@ -1,5 +1,10 @@
 <script lang="ts">
-	import { Hand, Eraser, Undo2, History, Bandage, Stamp } from '@lucide/svelte';
+	import Hand from '@lucide/svelte/icons/hand';
+	import Eraser from '@lucide/svelte/icons/eraser';
+	import Undo2 from '@lucide/svelte/icons/undo-2';
+	import History from '@lucide/svelte/icons/history';
+	import Bandage from '@lucide/svelte/icons/bandage';
+	import Stamp from '@lucide/svelte/icons/stamp';
 	import { editorState } from '$lib/stores/Editor.svelte';
 
 	const presetColors = [
