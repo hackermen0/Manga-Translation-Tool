@@ -2,34 +2,20 @@
 
 # pyrefly: ignore [missing-import]
 from fastapi import APIRouter, HTTPException
+from PIL import Image
 
 import dependencies
+from models import TranslateRequest
+from services import translation_jobs as jobs
 from services import workspace_store as store
+from translation import plan, settings, usage
 
 router = APIRouter(prefix="/api/workspace")
 
 
-def to_translation_input(bubble: dict) -> dict:
-    """The shape sent to the translator: id, bounding box, area and source text."""
-    points = bubble.get("points", [])
-    if points:
-        xs = [p["x"] for p in points]
-        ys = [p["y"] for p in points]
-        x1, y1, x2, y2 = int(min(xs)), int(min(ys)), int(max(xs)), int(max(ys))
-    else:
-        x1 = y1 = x2 = y2 = 0
-    return {
-        "bubble_id": bubble["id"],
-        "bbox": {"x1": x1, "y1": y1, "x2": x2, "y2": y2},
-        "ja_text": bubble.get("ja_text", "").strip(),
-        "area_px": (x2 - x1) * (y2 - y1),
-        "is_sfx": bool(bubble.get("is_sfx")),
-    }
-
-
 @router.post("/{workspace_id}/page/{page_id}/ocr")
 async def run_page_ocr(workspace_id: str, page_id: str):
-    state, page = store.load_page(workspace_id, page_id)
+    _, page = store.load_page(workspace_id, page_id)
     if not page.get("detected", False):
         raise HTTPException(
             status_code=400, detail="Speech bubble detection must be run before OCR."
@@ -42,22 +28,25 @@ async def run_page_ocr(workspace_id: str, page_id: str):
     image_path = store.original_image_path(workspace_id, page)
     results = dependencies.get_ocr_processor().extract_page_texts(str(image_path), bubbles)
     text_by_id = {res["bubble_id"]: res["original_text"] for res in results}
-    for bubble in bubbles:
-        if bubble["id"] in text_by_id:
-            bubble["ja_text"] = text_by_id[bubble["id"]]
-
-    store.save_state(workspace_id, state)
-    return {"status": "success", "bubbles": bubbles}
+    with store.edit_page(workspace_id, page_id) as page:
+        for bubble in page["bubbles"]:
+            if bubble["id"] in text_by_id:
+                bubble["ja_text"] = text_by_id[bubble["id"]]
+    return {"status": "success", "bubbles": page["bubbles"]}
 
 
 @router.post("/{workspace_id}/page/{page_id}/translate")
-async def run_page_translate(workspace_id: str, page_id: str):
-    state, page = store.load_page(workspace_id, page_id)
+def run_page_translate(workspace_id: str, page_id: str, payload: TranslateRequest | None = None):
+    """
+    Translate what has no translation yet, or what `again` or `bubble_id` asks for. If the page
+    is already being translated, this waits for that instead. A status of "working" means it is
+    not finished: call the GET route until it is.
+    """
+    _, page = store.load_page(workspace_id, page_id)
     if not page.get("detected", False):
         raise HTTPException(
             status_code=400, detail="Speech bubble detection must be run before translation."
         )
-
     bubbles = page.get("bubbles", [])
     if not bubbles:
         return {"status": "success", "bubbles": []}
@@ -66,22 +55,70 @@ async def run_page_translate(workspace_id: str, page_id: str):
             status_code=400, detail="OCR must be run before translation. No Japanese text found."
         )
 
+    request = payload or TranslateRequest()
+    jobs.start((workspace_id, page_id), lambda: _translate(workspace_id, page_id, request))
+    return wait_for_translation(workspace_id, page_id)
+
+
+@router.get("/{workspace_id}/page/{page_id}/translate")
+def wait_for_translation(workspace_id: str, page_id: str):
     try:
-        translated = dependencies.get_manga_translator().translate_page_bubbles(
-            [to_translation_input(b) for b in bubbles],
-            glossary=state.get("glossary", []),
-        )
+        result = jobs.wait((workspace_id, page_id))
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Translation failed: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+    if result is None:
+        raise HTTPException(status_code=404, detail="This page is not being translated.")
+    return result
 
-    text_by_id = {
-        item["bubble_id"]: item["en_text"]
-        for item in translated
-        if item.get("bubble_id") is not None and item.get("en_text", "").strip()
+
+def _translate(workspace_id: str, page_id: str, request: TranslateRequest) -> dict:
+    state, page = store.load_page(workspace_id, page_id)
+    chosen = settings.load()
+    how = f"{chosen.model}{' with image' if chosen.send_image else ''}"
+    todo = plan.make_plan(
+        page["bubbles"], page.get("translations", []), how, chosen.send_image,
+        again=request.again, only=request.bubble_id,
+    )
+
+    texts, spent = {}, None
+    if todo.ask:
+        image_path = store.original_image_path(workspace_id, page)
+        with Image.open(image_path) as image:
+            ordered = plan.reading_order(page["bubbles"], *image.size)
+        ids = {b["id"] for b in todo.ask}
+        texts, spent = dependencies.get_manga_translator().translate_page(
+            [b for b in ordered if b["id"] in ids],
+            glossary=plan.terms_in(state.get("glossary", []), page["bubbles"]),
+            image_path=image_path if chosen.send_image else None,
+            context=plan.context_for(todo.ask, ordered),
+            # Someone was not happy with this one, so it is worth a little more.
+            careful=request.bubble_id is not None,
+        )
+
+    before = {b["id"]: b for b in page["bubbles"]}
+    with store.edit_page(workspace_id, page_id) as page:
+        for bubble in page["bubbles"]:
+            english = todo.free.get(bubble["id"]) or texts.get(bubble["id"])
+            # Bubbles changed while Gemini was working keep what the user made of them.
+            if english and plan.unchanged(bubble, before.get(bubble["id"])):
+                bubble["en_text"] = english
+        page["translations"] = plan.remember(page.get("translations", []), todo.ask, texts, how)
+    if spent:
+        usage.log(
+            chapter=state.get("name", workspace_id),
+            page=page.get("original_filename") or page_id,
+            model=chosen.model,
+            image=chosen.send_image,
+            texts=len(texts),
+            skipped=len(todo.ask) - len(texts),
+            **spent,
+        )
+    return {
+        "status": "success",
+        "bubbles": page["bubbles"],
+        "translated": len(texts),
+        "free": len(todo.free),
+        "already": todo.already,
+        "skipped": len(todo.ask) - len(texts),
+        "spent": spent,
     }
-    for bubble in bubbles:
-        if bubble["id"] in text_by_id:
-            bubble["en_text"] = text_by_id[bubble["id"]]
-
-    store.save_state(workspace_id, state)
-    return {"status": "success", "bubbles": bubbles}

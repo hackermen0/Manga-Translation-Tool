@@ -49,13 +49,13 @@ flowchart LR
     DET --> YOLO[YOLOv8m-seg: bubbles]
     DET --> TEXT[YOLO12m: text in artwork]
     TXT --> OCR[MangaOCR]
-    TXT --> GEM[Gemini 2.5 Flash]
+    TXT --> GEM[Gemini]
     INP --> FILL[Colour fill: plain backgrounds]
     INP --> LAMA[LaMa: artwork and screentone]
 ```
 
 1. **Detect.** The segmentation model returns a mask for each bubble, which becomes an editable polygon. For sound effects, bubbles are painted white first so the text detector only sees the artwork.
-2. **Read and translate.** Each bubble is masked, cropped and read with MangaOCR, then the page is translated in a single Gemini request.
+2. **Read and translate.** Each bubble is masked, cropped and read with MangaOCR, then the texts still without a translation are sent in one Gemini request, in reading order.
 3. **Erase.** The letters inside each region are found first. What surrounds them decides how they are filled: with one colour, a smooth blend, or LaMa at full resolution. Pages are always redrawn from the original, so steps can be repeated in any order.
 4. **Retouch and typeset.** Brush strokes are stored as data rather than pixels, so they can be undone and are replayed at full resolution on export.
 
@@ -83,7 +83,6 @@ python -m venv .venv
 source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 python Backend/download_models.py    # fetches any missing model weights
-cp .env.example .env                 # then add your GEMINI_API_KEY
 
 # Frontend
 cd Frontend
@@ -103,6 +102,26 @@ npm run dev
 ```
 
 Open <http://localhost:5173> and choose **New workspace** to add your pages, or pick up a saved one. MangaOCR downloads its own model the first time you run OCR.
+
+### Translation settings
+
+Open **Settings > API key and model** to:
+
+- **Add your Gemini API key.** It is saved unencrypted in your user settings folder, outside the project, and is only sent to Google. The app never shows it again, apart from its last four characters. A `GEMINI_API_KEY` in a `.env` file (see `.env.example`) also works, and is used when no key is saved in the app.
+- **Choose the model.** Gemini Helium is the default and has a free tier.
+- **Send the page image for better translation.** Off by default. Gemini can then correct misread Japanese, but each page costs about two to three times as much on a paid key and the whole page is sent to Google.
+- **Translate at half price.** On by default. Google does the work when it has room, usually within a minute or two but sometimes up to 15. Free keys do not have this and work as usual.
+
+**Settings > Usage and costs** shows what you have used this month and what each of the latest translations cost.
+
+Bubblewright keeps the cost low by itself. With Gemini Helium at half price, a page averages about 0.05¢ (an estimate), or 0.13¢ with its image (measured on five manga pages in December 2026):
+
+- **Translate All** only sends texts that have no translation yet, or whose Japanese you corrected. Your own English is left alone, and a finished page is only sent again after you confirm.
+- **Translate again**, next to a translation, sends one text instead of the page.
+- Answers are saved with the chapter, so undoing or detecting the bubbles again does not mean paying again.
+- Texts with only punctuation are filled in without Gemini. Only the glossary terms that a page may need are sent, and page images are no more detailed than needed.
+
+The server only answers the editor on the same computer, so other websites cannot use your key.
 
 <details>
 <summary><b>Run it as a desktop app</b></summary>
@@ -178,7 +197,6 @@ main.js                      Electron entry point
 - [ ] Train a [model to find letters](Backend/letter_segmentation/README.md) over busy artwork (currently rule-based, so thin handwriting without a white edge can be missed and dark details next to the letters erased)
 - [ ] Split joined bubbles automatically (currently a manual tool)
 - [ ] Filter out background signs that are detected as sound effects
-- [ ] Use reading order when sending bubbles to the translator
 - [ ] Automatic checks for text overflow and missing translations ([ideas](docs/qc-tab-ideas.md))
 - [ ] Train on webtoons and coloured manga
 

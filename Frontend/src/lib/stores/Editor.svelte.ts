@@ -319,16 +319,24 @@ class EditorState {
         }
     }
 
-    async runTranslation(page: MangaPage | undefined = this.activePage) {
-        if (!this.workspaceId || !page) return;
+    /**
+     * Translates what is missing, or the whole page `again`, or only one bubble again.
+     * Returns true if everything was translated already, so nothing was sent.
+     */
+    async runTranslation(
+        page: MangaPage | undefined = this.activePage,
+        options: { again?: boolean; bubble_id?: number } = {}
+    ): Promise<boolean> {
+        if (!this.workspaceId || !page) return false;
         historyManager.recordState(page.pageId);
 
         this.isTranslating = true;
 
         try {
-            const data = await apiRunTranslation(this.workspaceId, page.pageId);
+            const data = await apiRunTranslation(this.workspaceId, page.pageId, options);
             if (data.status === 'success') {
                 page.bubbles = data.bubbles;
+                return Boolean(data.already) && !data.translated && !data.free && !data.skipped;
             }
         } catch (error) {
             console.error("Translation failed:", error);
@@ -336,6 +344,7 @@ class EditorState {
         } finally {
             this.isTranslating = false;
         }
+        return false;
     }
 
     async saveBubbles() {

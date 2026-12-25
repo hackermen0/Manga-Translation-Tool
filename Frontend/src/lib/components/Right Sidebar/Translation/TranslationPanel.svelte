@@ -1,6 +1,6 @@
 <script lang="ts">
 	import SfxSwitch from '../SfxSwitch.svelte';
-	import { Languages, Scan, ChevronRight, ChevronLeft, Loader2, ScanText } from '@lucide/svelte';
+	import { Languages, Scan, ChevronRight, ChevronLeft, Loader2, RotateCcw, ScanText } from '@lucide/svelte';
 	import { Button, GlossaryButton, editorState, historyManager } from '$lib';
 	import { Separator } from 'bits-ui';
 
@@ -42,8 +42,26 @@
 		await editorState.runOcr();
 	}
 
+	let isBusy = $derived(
+		editorState.isProcessing || editorState.isOcrProcessing || editorState.isTranslating
+	);
+	/** Only what is missing or was corrected is sent. A finished page is only sent again, and
+	 * paid for again, if the user agrees. */
 	async function handleTranslate() {
-		await editorState.runTranslation();
+		const page = editorState.activePage;
+		const nothingToDo = await editorState.runTranslation(page);
+		if (
+			nothingToDo &&
+			confirm(
+				'This page is already translated. Translate all of it again? This uses tokens and replaces the English, including your own changes.'
+			)
+		) {
+			await editorState.runTranslation(page, { again: true });
+		}
+	}
+
+	async function handleTranslateBubble() {
+		await editorState.runTranslation(editorState.activePage, { bubble_id: activeBubble.id });
 	}
 
 	async function handleDetectClick() {
@@ -147,10 +165,7 @@
 					variant="ghost"
 					class="border-primary-border hover:border-accent hover:text-accent hover:bg-accent/5 flex w-full flex-row gap-3 border-2"
 					onclick={handleAutoDetect}
-					disabled={editorState.isProcessing ||
-						editorState.isOcrProcessing ||
-						editorState.isTranslating ||
-						totalBubbles === 0}
+					disabled={isBusy || totalBubbles === 0}
 				>
 					{#if editorState.isOcrProcessing}
 						<Loader2 class="text-accent h-4 w-4 animate-spin" />
@@ -167,10 +182,7 @@
 					variant="ghost"
 					class="border-primary-border flex w-full flex-row gap-3 border-2 hover:border-blue-500 hover:bg-blue-50 hover:text-blue-500"
 					onclick={handleTranslate}
-					disabled={editorState.isProcessing ||
-						editorState.isOcrProcessing ||
-						editorState.isTranslating ||
-						!hasOcrText}
+					disabled={isBusy || !hasOcrText}
 				>
 					{#if editorState.isTranslating}
 						<Loader2 class="h-4 w-4 animate-spin text-blue-500" />
@@ -219,7 +231,19 @@
 			</div>
 
 			<div class="flex flex-col gap-2 px-1">
-				<p class="text-sm font-semibold text-black">Translation (EN)</p>
+				<div class="flex items-center justify-between">
+					<p class="text-sm font-semibold text-black">Translation (EN)</p>
+					<Button
+						variant="ghost"
+						size="sm"
+						class="h-6 px-2 text-xs"
+						title="Ask Gemini again for this text only. It thinks a little longer, so this can cost as much as a whole page."
+						onclick={handleTranslateBubble}
+						disabled={isBusy || !activeBubble?.ja_text?.trim()}
+					>
+						<RotateCcw />Translate again
+					</Button>
+				</div>
 				{#if editorState.activePage && activeBubbleIndex >= 0}
 					<textarea
 						bind:value={editorState.activePage.bubbles[activeBubbleIndex].en_text}

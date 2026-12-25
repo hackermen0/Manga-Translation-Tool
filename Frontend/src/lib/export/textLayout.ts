@@ -38,6 +38,16 @@ export function getBBox(points: Point[]) {
 	};
 }
 
+/**
+ * The characters to draw so that `text` looks right in the given font.
+ *
+ * Komika Hands draws a double quote for the straight apostrophe, but has a proper
+ * curly one. Everything that measures or draws lettering must go through this.
+ */
+export function toFontText(text: string, fontFamily: string): string {
+	return fontFamily === 'Komika Hands' ? text.replaceAll("'", '\u2019') : text;
+}
+
 /** Largest font size at which the text fits its bubble without splitting a word. */
 export function autoFitFontSize(
 	text: string,
@@ -59,7 +69,7 @@ export function autoFitFontSize(
 	const limitThickness = isVertical ? availW : availH;
 
 	// Lettering is always drawn in capitals, which are wider than the typed text.
-	const words = text.trim().toUpperCase().split(/\s+/);
+	const words = toFontText(text, style.fontFamily).trim().toUpperCase().split(/\s+/);
 	ctx.letterSpacing = `${style.letterSpacing ?? 0}px`;
 
 	let lo = 6;
@@ -128,6 +138,27 @@ export function tokenizeText(text: string): string[] {
 	return tokens;
 }
 
+/** The parts of a word on each line, as the browser broke it, with their top edges. */
+function splitWhereWrapped(span: HTMLElement): { text: string; top: number }[] {
+	const text = span.textContent || '';
+	const whole = [{ text, top: span.getBoundingClientRect().top }];
+	const node = span.firstChild;
+	if (!node || !text.trim() || span.getClientRects().length < 2) return whole;
+
+	const parts: { text: string; top: number }[] = [];
+	const range = document.createRange();
+	let start = 0;
+	for (const char of text) {
+		range.setStart(node, start);
+		range.setEnd(node, (start += char.length));
+		const { top } = range.getBoundingClientRect();
+		const last = parts.at(-1);
+		if (last && Math.abs(last.top - top) < 1) last.text += char;
+		else parts.push({ text: char, top });
+	}
+	return parts;
+}
+
 export function getTextLayout(
 	text: string,
 	boxWidth: number,
@@ -145,6 +176,7 @@ export function getTextLayout(
 	container.style.width = `${boxWidth}px`;
 	container.style.height = `${boxHeight}px`;
 	container.style.padding = `${padding}px`;
+	container.style.border = '1px solid transparent'; // the editor's frame takes up room too
 	container.style.boxSizing = 'border-box';
 	container.style.display = 'flex';
 	container.style.alignItems = 'center';
@@ -168,7 +200,7 @@ export function getTextLayout(
 	textDiv.style.textTransform = 'uppercase';
 
 	const isVertical = style.writingMode === 'vertical';
-	const uppercaseText = text.toUpperCase();
+	const uppercaseText = toFontText(text, style.fontFamily).toUpperCase();
 	let html = '';
 
 	if (isVertical) {
@@ -239,18 +271,19 @@ export function getTextLayout(
 		if (isVertical) {
 			chars.push({ char: charVal, x, y });
 		} else {
-			const topCoord = rect.top;
-			let groupKey = getGroupKey(topCoord);
-			if (currentLineKey === -1 || Math.abs(groupKey - currentLineKey) >= 5) {
-				currentLineKey = groupKey;
-			}
+			for (const part of splitWhereWrapped(span)) {
+				const groupKey = getGroupKey(part.top);
+				if (currentLineKey === -1 || Math.abs(groupKey - currentLineKey) >= 5) {
+					currentLineKey = groupKey;
+				}
 
-			if (!linesMap.has(currentLineKey)) {
-				linesMap.set(currentLineKey, { text: '', spanTops: [] });
+				if (!linesMap.has(currentLineKey)) {
+					linesMap.set(currentLineKey, { text: '', spanTops: [] });
+				}
+				const lineObj = linesMap.get(currentLineKey)!;
+				lineObj.text += part.text;
+				lineObj.spanTops.push(part.top - containerRect.top);
 			}
-			const lineObj = linesMap.get(currentLineKey)!;
-			lineObj.text += charVal;
-			lineObj.spanTops.push(y);
 		}
 	}
 

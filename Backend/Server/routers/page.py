@@ -16,17 +16,15 @@ router = APIRouter(prefix="/api/workspace")
 @router.put("/{workspace_id}/page/{page_id}/typesetting")
 async def update_bubbles(workspace_id: str, page_id: str, payload: BubblesPayload):
     """Typesetting styles live on the bubbles, so both routes save the same data."""
-    state, page = store.load_page(workspace_id, page_id)
-    page["bubbles"] = [b.model_dump() for b in payload.bubbles]
-    store.save_state(workspace_id, state)
+    with store.edit_page(workspace_id, page_id) as page:
+        page["bubbles"] = [b.model_dump() for b in payload.bubbles]
     return {"status": "success"}
 
 
 @router.put("/{workspace_id}/page/{page_id}/strokes")
 async def update_strokes(workspace_id: str, page_id: str, payload: StrokesPayload):
-    state, page = store.load_page(workspace_id, page_id)
-    page["redrawingStrokes"] = [s.model_dump() for s in payload.strokes]
-    store.save_state(workspace_id, state)
+    with store.edit_page(workspace_id, page_id) as page:
+        page["redrawingStrokes"] = [s.model_dump() for s in payload.strokes]
     return {"status": "success"}
 
 

@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { BACKEND_URL } from '$lib/config';
 	import { editorState, historyManager } from '$lib';
-	import type { RedrawingStroke } from '$lib/stores/Editor.svelte';
 
 	let { intrinsicWidth, intrinsicHeight } = $props<{
 		intrinsicWidth: number;
@@ -27,15 +26,6 @@
 		editorState.activeRedrawingTool === 'eraser' || editorState.activeRedrawingTool === 'restore'
 	);
 	let isActive = $derived(editorState.activeSession === 'redrawing' && isDrawingTool);
-
-	let eraserStrokes = $derived(
-		(editorState.activePage?.redrawingStrokes ?? []).filter(
-			(s) => (s.type || 'eraser') === 'eraser'
-		)
-	);
-	let restoreStrokes = $derived(
-		(editorState.activePage?.redrawingStrokes ?? []).filter((s) => s.type === 'restore')
-	);
 
 	function getIntrinsicCoordinates(clientX: number, clientY: number) {
 		const ctm = svgElement.getScreenCTM();
@@ -123,67 +113,36 @@
 	onpointerenter={handlePointerEnter}
 	onpointerleave={handlePointerLeave}
 >
-	<defs>
-		<clipPath id="restore-clip">
-			{#each restoreStrokes as stroke}
-				{#if stroke.points.length > 0}
-					<polyline
-						points={stroke.points.map((p) => `${p.x},${p.y}`).join(' ')}
-						fill="none"
-						stroke="white"
-						stroke-width={stroke.brushSize}
-						stroke-linecap="round"
-						stroke-linejoin="round"
-					></polyline>
-				{/if}
-			{/each}
-			{#if isDrawing && editorState.activeRedrawingTool === 'restore' && currentStrokePoints.length > 0}
-				<polyline
-					points={currentStrokePoints.map((p) => `${p.x},${p.y}`).join(' ')}
-					fill="none"
-					stroke="white"
-					stroke-width={editorState.brushSize}
-					stroke-linecap="round"
-					stroke-linejoin="round"
-				></polyline>
-			{/if}
-		</clipPath>
-	</defs>
-
-	{#each eraserStrokes as stroke}
-		{#if stroke.points.length > 0}
+	<!-- Only the stroke being drawn; finished ones are painted by RedrawingCanvasOverlay. -->
+	{#if isDrawing && currentStrokePoints.length > 0}
+		{@const points = currentStrokePoints.map((p) => `${p.x},${p.y}`).join(' ')}
+		{@const restoring = editorState.activeRedrawingTool === 'restore'}
+		{#snippet line(color: string)}
 			<polyline
-				points={stroke.points.map((p) => `${p.x},${p.y}`).join(' ')}
+				{points}
 				fill="none"
-				stroke={stroke.brushColor || '#ffffff'}
-				stroke-width={stroke.brushSize}
+				stroke={color}
+				stroke-width={editorState.brushSize}
 				stroke-linecap="round"
 				stroke-linejoin="round"
 			></polyline>
+		{/snippet}
+		{#if restoring}
+			<mask id="restore-mask" maskUnits="userSpaceOnUse">
+				{@render line('white')}
+			</mask>
+			<image
+				href={originalImageUrl}
+				x="0"
+				y="0"
+				width={intrinsicWidth}
+				height={intrinsicHeight}
+				mask="url(#restore-mask)"
+				preserveAspectRatio="none"
+			></image>
+		{:else}
+			{@render line(editorState.brushColor)}
 		{/if}
-	{/each}
-
-	{#if editorState.activeSession === 'redrawing' && isDrawing && editorState.activeRedrawingTool === 'eraser' && currentStrokePoints.length > 0}
-		<polyline
-			points={currentStrokePoints.map((p) => `${p.x},${p.y}`).join(' ')}
-			fill="none"
-			stroke={editorState.brushColor}
-			stroke-width={editorState.brushSize}
-			stroke-linecap="round"
-			stroke-linejoin="round"
-		></polyline>
-	{/if}
-
-	{#if restoreStrokes.length > 0 || (editorState.activeSession === 'redrawing' && isDrawing && editorState.activeRedrawingTool === 'restore')}
-		<image
-			href={originalImageUrl}
-			x="0"
-			y="0"
-			width={intrinsicWidth}
-			height={intrinsicHeight}
-			clip-path="url(#restore-clip)"
-			preserveAspectRatio="none"
-		></image>
 	{/if}
 
 	{#if showCursor && editorState.activeSession === 'redrawing' && isDrawingTool}

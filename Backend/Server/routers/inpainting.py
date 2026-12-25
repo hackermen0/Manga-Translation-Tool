@@ -46,13 +46,13 @@ async def _clean_page(
     the page has none marked, or only ones drawn by hand; the new ones are returned as "found_sfx".
     """
     async with _running:
-        state, page = store.load_page(workspace_id, page_id)
+        _, page = store.load_page(workspace_id, page_id)
         image_path = store.original_image_path(workspace_id, page)
         if not image_path.exists():
             raise HTTPException(status_code=404, detail="Original image not found.")
         steps = {**_steps_done(page), step: True}
-        page["bubbles"] = [b.model_dump() for b in payload.bubbles]
-        store.save_state(workspace_id, state)
+        with store.edit_page(workspace_id, page_id) as saved:
+            saved["bubbles"] = [b.model_dump() for b in payload.bubbles]
 
         found: list[dict] = []
         try:
@@ -64,18 +64,16 @@ async def _clean_page(
         except Exception as e:
             raise HTTPException(status_code=500, detail=f"Inpainting failed: {str(e)}")
 
-        # Read again: this or another page may have been edited in the meantime.
-        state, page = store.load_page(workspace_id, page_id)
         path = store.inpainted_image_path(workspace_id, page)
         path.parent.mkdir(parents=True, exist_ok=True)
         if not cv2.imwrite(str(path), image):
             raise HTTPException(status_code=500, detail="Could not save the cleaned page.")
-        page["inpainted_url"] = f"/workspaces/{workspace_id}/inpainted/{path.name}"
-        page["cleaned"] = steps
-        if step == "sfx":
-            page["sfx_searched"] = True
-        page["bubbles"] += found
-        store.save_state(workspace_id, state)
+        with store.edit_page(workspace_id, page_id) as page:
+            page["inpainted_url"] = f"/workspaces/{workspace_id}/inpainted/{path.name}"
+            page["cleaned"] = steps
+            if step == "sfx":
+                page["sfx_searched"] = True
+            page["bubbles"] += found
         return {"status": "success", "inpainted_url": page["inpainted_url"], "found_sfx": found}
 
 

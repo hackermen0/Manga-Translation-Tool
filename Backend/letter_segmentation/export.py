@@ -17,7 +17,7 @@ import cv2
 import numpy as np
 import torch
 
-from .data import load_index
+from .data import LetterCrops, load_index
 from .model import LetterNet
 from .train import gold_crops, score
 
@@ -68,7 +68,13 @@ def main() -> None:
     if difference > 1e-2:
         raise SystemExit(f"The exported model differs from the trained one by {difference:.4f}")
 
-    crops = gold_crops(load_index(args.index / "test.jsonl"), args.images)
+    pages = load_index(args.index / "test.jsonl")
+    crops, by_hand = gold_crops(pages, args.images), True
+    if not crops.items:
+        # Not every book has hand-painted masks. The rest were made by a model,
+        # so they are a weaker proof, which the report has to say.
+        crops, by_hand = LetterCrops(pages, args.images, augment=False), False
+        crops.items = crops.items[:: max(1, len(crops.items) // 1000)]
     if args.limit:
         crops.items = crops.items[:: max(1, len(crops.items) // args.limit)]
     seconds = []
@@ -86,6 +92,7 @@ def main() -> None:
 
     report = {
         "scored": len(crops),
+        "against_hand_painted_masks": by_hand,
         # Both add a border around letters, which is not held against them.
         "model": score(by_model, crops, slack=GROW + 1),
         "rules": score(by_rules, crops, slack=GROW + 1),

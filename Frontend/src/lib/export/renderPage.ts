@@ -1,8 +1,8 @@
 /** Composites a page (background, redrawing strokes, lettering) at full resolution. */
 import { BACKEND_URL } from '$lib/config';
-import { DEFAULT_TYPESET_STYLE, type MangaPage } from '$lib/stores/EditorTypes';
+import { DEFAULT_TYPESET_STYLE, type MangaPage, type TypesetStyle } from '$lib/stores/EditorTypes';
 import { renderSfx } from '$lib/sfx/renderSfx';
-import { drawStrokes } from './strokes';
+import { createStrokeCanvas, drawStrokes } from './strokes';
 import { autoFitFontSize, getBBox, getTextLayout } from './textLayout';
 
 /** How the finished page is combined with the original in the quality-check view. */
@@ -25,12 +25,13 @@ export async function renderPageToCanvas(
 
 	const width = originalImg.naturalWidth;
 	const height = originalImg.naturalHeight;
-	const base = createCanvas(width, height);
+	const base = createStrokeCanvas(width, height);
 	base.drawImage(originalImg, 0, 0, width, height);
 
-	const overlay = createCanvas(width, height);
+	const overlay = createStrokeCanvas(width, height);
 	overlay.drawImage(backgroundImg, 0, 0, width, height);
-	drawStrokes(overlay, base, page.redrawingStrokes ?? []);
+	const clean = overlay.getImageData(0, 0, width, height).data;
+	drawStrokes(overlay, { original: base.canvas, clean }, page.redrawingStrokes ?? []);
 	await document.fonts.ready;
 	drawLettering(overlay, page);
 
@@ -44,13 +45,6 @@ export async function renderPageToCanvas(
 	}
 	base.drawImage(overlay.canvas, 0, 0, width, height);
 	return base.canvas;
-}
-
-function createCanvas(width: number, height: number): CanvasRenderingContext2D {
-	const canvas = document.createElement('canvas');
-	canvas.width = width;
-	canvas.height = height;
-	return canvas.getContext('2d')!;
 }
 
 /** Images arrive as base64 so the canvas is never tainted by another origin. */
@@ -136,53 +130,42 @@ function drawLettering(ctx: CanvasRenderingContext2D, page: MangaPage) {
 				ctx.letterSpacing = `${style.letterSpacing}px`;
 			}
 
+			ctx.textBaseline = 'top';
+			ctx.textAlign = isVertical ? 'left' : style.textAlign || 'center';
+
+			let pieces: { text: string; x: number; y: number }[];
 			if (isVertical) {
-				ctx.textBaseline = 'top';
-				ctx.textAlign = 'left';
-
-				for (const charObj of layout.chars) {
-					if (charObj.char.trim() === '') continue; // Skip space
-
-					const drawX = startX + charObj.x;
-					const drawY = startY + charObj.y;
-
-					if (style.outline) {
-						ctx.lineWidth = (style.outlineWidth ?? 2) * 2;
-						ctx.strokeStyle = style.outlineColor ?? '#ffffff';
-						ctx.lineJoin = 'round';
-						ctx.lineCap = 'round';
-						ctx.strokeText(charObj.char, drawX, drawY);
-					}
-					ctx.fillStyle = style.fontColor;
-					ctx.fillText(charObj.char, drawX, drawY);
-				}
+				pieces = layout.chars.map((c) => ({ text: c.char.trim(), x: startX + c.x, y: startY + c.y }));
 			} else {
-				ctx.textBaseline = 'top';
-				ctx.textAlign = style.textAlign || 'center';
-
-				for (const line of layout.lines) {
-					let x = startX + bbox.width / 2;
-					if (style.textAlign === 'left') {
-						x = startX + padding;
-					} else if (style.textAlign === 'right') {
-						x = startX + bbox.width - padding;
-					}
-
-					const drawY = startY + line.y;
-
-					if (style.outline) {
-						ctx.lineWidth = (style.outlineWidth ?? 2) * 2;
-						ctx.strokeStyle = style.outlineColor ?? '#ffffff';
-						ctx.lineJoin = 'round';
-						ctx.lineCap = 'round';
-						ctx.strokeText(line.text.trim(), x, drawY);
-					}
-					ctx.fillStyle = style.fontColor;
-					ctx.fillText(line.text.trim(), x, drawY);
+				let x = startX + bbox.width / 2;
+				if (style.textAlign === 'left') {
+					x = startX + padding;
+				} else if (style.textAlign === 'right') {
+					x = startX + bbox.width - padding;
 				}
+				pieces = layout.lines.map((line) => ({ text: line.text.trim(), x, y: startY + line.y }));
 			}
+			drawPieces(ctx, pieces, style);
 
 			ctx.restore();
 		}
 	}
+}
+
+/** Draws every border before any letter, so no border covers a neighbouring line. */
+export function drawPieces(
+	ctx: CanvasRenderingContext2D,
+	pieces: { text: string; x: number; y: number }[],
+	style: TypesetStyle
+) {
+	if (style.outline) {
+		// Centred on the letter's edge, like the editor's -webkit-text-stroke.
+		ctx.lineWidth = style.outlineWidth ?? 2;
+		ctx.strokeStyle = style.outlineColor ?? '#ffffff';
+		ctx.lineJoin = 'round';
+		ctx.lineCap = 'round';
+		for (const { text, x, y } of pieces) ctx.strokeText(text, x, y);
+	}
+	ctx.fillStyle = style.fontColor;
+	for (const { text, x, y } of pieces) ctx.fillText(text, x, y);
 }

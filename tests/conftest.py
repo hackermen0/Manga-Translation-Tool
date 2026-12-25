@@ -15,6 +15,16 @@ import dependencies  # noqa: E402
 WORKSPACE = "chapter_test"
 
 
+@pytest.fixture(autouse=True)
+def private_settings(tmp_path, monkeypatch):
+    """Keep the tests away from the real API key and settings of whoever runs them."""
+    from translation import settings
+
+    monkeypatch.setenv("BUBBLEWRIGHT_CONFIG_DIR", str(tmp_path / "config"))
+    monkeypatch.delenv(settings.KEY_NAME, raising=False)
+    monkeypatch.setattr(settings, "ENV_FOLDERS", [])
+
+
 @pytest.fixture
 def workspace(tmp_path, monkeypatch):
     """A one-page workspace on disk: white page, one bubble with text in it."""
@@ -51,7 +61,7 @@ def client(workspace):
     from fastapi.testclient import TestClient
     from main import app
 
-    return TestClient(app)
+    return TestClient(app, base_url="http://127.0.0.1:8000")
 
 
 @pytest.fixture

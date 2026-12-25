@@ -5,6 +5,12 @@
     import { themeState } from "$lib";
     import { capitalize } from "$lib/utils";
     import { Appearance, Theme } from "$lib/enums/Theme";
+    import TranslationSettings from "./TranslationSettings.svelte";
+    import TranslationUsage from "./TranslationUsage.svelte";
+
+    let menuOpen = $state(false);
+    let translationOpen = $state(false);
+    let usageOpen = $state(false);
 
     let themes = [
         {name: "purple", color: "bg-accent-purple"},
@@ -27,8 +33,11 @@
 </script>
 
 
+<!-- Outside the menu, which goes away when a window opens. -->
+<TranslationSettings bind:open={translationOpen} />
+<TranslationUsage bind:open={usageOpen} />
 <div>
-    <Popover.Root>
+    <Popover.Root bind:open={menuOpen}>
 			<Popover.Trigger>
 				{#snippet child({ props })}
 					<Button {...props} variant={"ghost"}>
@@ -41,6 +50,32 @@
                     <div class="flex flex-col gap-2">
                         <div>
                             <span class="font-semibold">Settings</span>
+                        </div>
+                        <Separator.Root orientation={"horizontal"} class="w-full h-[2px] shrink-0 bg-gray-200"/>
+                        <div class="flex flex-col gap-2 w-full">
+                            <span class="font-semibold">Translation</span>
+                            <Button
+                                class="flex flex-row justify-between w-full m-0"
+                                variant={"ghost"}
+                                onclick={() => {
+                                    menuOpen = false;
+                                    translationOpen = true;
+                                }}
+                            >
+                                <span>API key and model</span>
+                                <ChevronRight/>
+                            </Button>
+                            <Button
+                                class="flex flex-row justify-between w-full m-0"
+                                variant={"ghost"}
+                                onclick={() => {
+                                    menuOpen = false;
+                                    usageOpen = true;
+                                }}
+                            >
+                                <span>Usage and costs</span>
+                                <ChevronRight/>
+                            </Button>
                         </div>
                         <Separator.Root orientation={"horizontal"} class="w-full h-[2px] shrink-0 bg-gray-200"/>
                         <div class="flex flex-col gap-2 w-full">

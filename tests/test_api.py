@@ -2,8 +2,10 @@
 
 import json
 import shutil
+import threading
 
 import cv2
+import pytest
 
 URL = "/api/workspace/chapter_test"
 SQUARE = [{"x": x, "y": y} for x, y in [(50.0, 50.0), (150.0, 50.0), (150.0, 150.0), (50.0, 150.0)]]
@@ -20,22 +22,40 @@ class FakeOCR:
 
 
 class FakeTranslator:
-    def translate_page_bubbles(self, bubbles, glossary=None):
-        self.bubbles, self.glossary = bubbles, glossary
-        return [{"bubble_id": b["bubble_id"], "en_text": "Ryuuji"} for b in bubbles]
+    """Remembers what it was asked, and calls everything Ryuuji."""
+
+    def __init__(self):
+        self.requests = []
+
+    def translate_page(self, entries, glossary=None, image_path=None, context=None, careful=False):
+        self.requests.append(
+            {"entries": entries, "glossary": glossary, "image_path": image_path, "careful": careful}
+        )
+        return {e["id"]: "Ryuuji" for e in entries}, {
+            "tokens": 10, "dollars": 0.001, "half_price": True
+        }
 
 
-def test_detect_ocr_translate_and_clean(client, stub_model, read_state, workspace):
+@pytest.fixture
+def translator(stub_model):
     stub_model("get_bubble_detector", FakeDetector())
     stub_model("get_ocr_processor", FakeOCR())
-    translator = stub_model("get_manga_translator", FakeTranslator())
+    return stub_model("get_manga_translator", FakeTranslator())
+
+
+def prepare(client, *steps):
+    for step in steps or ("detect", "ocr"):
+        assert client.post(f"{URL}/page/1/{step}").status_code == 200
+
+
+def test_detect_ocr_translate_and_clean(client, translator, read_state, workspace):
     entry = {"source": "竜児", "target": "Ryuuji"}
     assert client.put(f"{URL}/glossary", json={"glossary": [entry]}).status_code == 200
 
     for step in ("detect", "ocr", "translate"):
         assert client.post(f"{URL}/page/1/{step}").status_code == 200
-    assert translator.glossary == [entry]
-    assert translator.bubbles[0]["bbox"] == {"x1": 50, "y1": 50, "x2": 150, "y2": 150}
+    assert translator.requests[0]["glossary"] == [entry]
+    assert translator.requests[0]["entries"][0]["points"] == SQUARE
 
     bubbles = read_state()["pages"][0]["bubbles"]
     assert (bubbles[0]["ja_text"], bubbles[0]["en_text"]) == ("竜児", "Ryuuji")
@@ -47,14 +67,117 @@ def test_detect_ocr_translate_and_clean(client, stub_model, read_state, workspac
     assert (cleaned[50, 60:140] == 0).all()  # bubble outline kept
 
 
-def test_translator_is_told_which_entries_are_sound_effects(client, stub_model, workspace):
+def test_a_failed_translation_reaches_the_user_and_changes_nothing(
+    client, translator, read_state, monkeypatch
+):
+    def fail(*args, **kwargs):
+        raise RuntimeError("Gemini is overloaded right now.")
+
+    monkeypatch.setattr(translator, "translate_page", fail)
+    prepare(client)
+    before = read_state()
+    response = client.post(f"{URL}/page/1/translate")
+    assert response.status_code == 500
+    assert response.json()["detail"] == "Gemini is overloaded right now."
+    assert read_state() == before
+
+
+def test_nothing_is_paid_for_twice(client, translator):
+    prepare(client, "detect", "ocr", "translate")
+    assert len(translator.requests) == 1
+
+    # Translating, reading or detecting the page again needs no new request.
+    reply = client.post(f"{URL}/page/1/translate").json()
+    assert (reply["translated"], reply["already"], reply["spent"]) == (0, 1, None)
+    prepare(client, "ocr", "translate")
+    prepare(client, "detect", "ocr", "translate")
+    assert len(translator.requests) == 1
+
+    # Unless it is asked for.
+    for body in ({"again": True}, {"bubble_id": 1}):
+        assert client.post(f"{URL}/page/1/translate", json=body).json()["translated"] == 1
+    assert [r["careful"] for r in translator.requests] == [False, False, True]
+
+
+def test_usage_lists_only_translations_that_cost_something(client, translator):
+    prepare(client, "detect", "ocr", "translate", "translate")
+    listed = client.get("/api/settings/translation/usage").json()["recent"]
+    assert len(listed) == 1
+    assert (listed[0]["texts"], listed[0]["skipped"], listed[0]["tokens"]) == (1, 0, 10)
+    assert listed[0]["chapter"] and listed[0]["page"] and listed[0]["at"]
+
+
+def test_a_translation_survives_when_usage_cannot_be_saved(
+    client, translator, read_state, monkeypatch, tmp_path
+):
+    from translation import usage
+
+    (tmp_path / "a_file").write_text("")
+    monkeypatch.setattr(usage, "_file", lambda: tmp_path / "a_file" / "usage.json")
+    prepare(client, "detect", "ocr", "translate")
+    assert read_state()["pages"][0]["bubbles"][0]["en_text"] == "Ryuuji"
+
+
+def test_a_slow_translation_can_be_waited_for_without_paying_again(client, translator, monkeypatch):
+    from services import translation_jobs
+
+    may_finish = threading.Event()
+    answer = translator.translate_page
+
+    def slowly(*args, **kwargs):
+        assert may_finish.wait(10)
+        return answer(*args, **kwargs)
+
+    monkeypatch.setattr(translator, "translate_page", slowly)
+    monkeypatch.setattr(translation_jobs, "WAIT_SECONDS", 0.05)
+    prepare(client)
+    for _ in range(3):  # as if the button was pressed again
+        assert client.post(f"{URL}/page/1/translate").json() == {"status": "working"}
+    may_finish.set()
+    monkeypatch.setattr(translation_jobs, "WAIT_SECONDS", 10)
+    reply = client.get(f"{URL}/page/1/translate").json()
+    assert reply["bubbles"][0]["en_text"] == "Ryuuji"
+    assert len(translator.requests) == 1
+    assert client.get(f"{URL}/page/1/translate").status_code == 404
+
+
+def test_edits_made_while_translating_are_kept(client, translator, read_state, monkeypatch):
+    answer = translator.translate_page
+    other = [{"x": p["x"] + 120, "y": p["y"]} for p in SQUARE]
+
+    def edit_meanwhile(entries, **kwargs):
+        edited = [
+            {"id": 1, "points": SQUARE, "ja_text": "竜児"},
+            {"id": 2, "points": other, "ja_text": "新", "en_text": "typed by hand"},
+        ]
+        assert client.put(f"{URL}/page/1/bubbles", json={"bubbles": edited}).status_code == 200
+        return answer(entries + [{"id": 2}], **kwargs)
+
+    monkeypatch.setattr(translator, "translate_page", edit_meanwhile)
+    prepare(client, "detect", "ocr", "translate")
+    bubbles = read_state()["pages"][0]["bubbles"]
+    assert [b["en_text"] for b in bubbles] == ["Ryuuji", "typed by hand"]
+
+
+def test_the_page_image_is_sent_only_when_allowed(client, translator, workspace):
+    prepare(client, "detect", "ocr", "translate")
+    choice = {"model": "gemini-helium", "send_image": True}
+    assert client.put("/api/settings/translation", json=choice).status_code == 200
+    client.post(f"{URL}/page/1/translate", json={"again": True})
+    original = workspace.parent / "original" / "page_01.png"
+    assert [r["image_path"] for r in translator.requests] == [None, original]
+    listed = client.get("/api/settings/translation/usage").json()["recent"]
+    assert [entry["image"] for entry in listed] == [True, False]  # newest first
+
+
+def test_translator_is_told_which_entries_are_sound_effects(client, translator, workspace):
     add_sound_effect(workspace)
     state = json.loads(workspace.read_text(encoding="utf-8"))
     state["pages"][0]["bubbles"] = [{**b, "ja_text": "ビクッ"} for b in LETTERING["bubbles"]]
     workspace.write_text(json.dumps(state), encoding="utf-8")
-    translator = stub_model("get_manga_translator", FakeTranslator())
     assert client.post(f"{URL}/page/1/translate").status_code == 200
-    assert [b["is_sfx"] for b in translator.bubbles] == [False, True]
+    sent = translator.requests[0]["entries"]
+    assert [(b["id"], bool(b.get("is_sfx"))) for b in sent] == [(2, True), (1, False)]
 
 
 SFX = [{"x": x, "y": y} for x, y in [(190.0, 50.0), (280.0, 50.0), (280.0, 150.0), (190.0, 150.0)]]

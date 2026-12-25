@@ -11,17 +11,30 @@ import json
 from collections import Counter
 from pathlib import Path
 
+from PIL import Image
+
 LETTERING = {1: "text", 2: "sfx"}
 GOLD = "gold_zenodo_refined"  # painted by hand; the other masks were made by models
 
 
+def check_size(path: Path, image: dict) -> None:
+    """The masks were drawn on the 2026 pages; on any others they would be out of place."""
+    with Image.open(path) as page:
+        size, expected = page.size, (image["width"], image["height"])
+    if size != expected:
+        raise SystemExit(
+            f"{image['file_name']} is {size[0]} x {size[1]} px, but its masks are for "
+            f"{expected[0]} x {expected[1]}. Use the Manga109-s release of 21 May 2026."
+        )
+
+
 def convert(coco: dict, images: Path) -> list[dict]:
     """One record per page: its file, and each piece of lettering on it."""
-    pages = {
-        image["id"]: {"file": image["file_name"], "book": image["book"], "letters": []}
-        for image in coco["images"]
-        if (images / image["file_name"]).exists()
-    }
+    pages = {}
+    for image in coco["images"]:
+        if (images / image["file_name"]).exists():
+            check_size(images / image["file_name"], image)
+            pages[image["id"]] = {"file": image["file_name"], "book": image["book"], "letters": []}
     for item in coco["annotations"]:
         page, kind = pages.get(item["image_id"]), LETTERING.get(item["category_id"])
         attributes = item["attributes"]
@@ -51,6 +64,8 @@ def main() -> None:
     for split in ("train", "validation", "test"):
         with (args.labels / f"{split}.coco.json").open(encoding="utf-8") as file:
             pages = convert(json.load(file), args.images)
+        if not pages:
+            raise SystemExit(f"No pages of the {split} books were found in {args.images}")
         with (args.output / f"{split}.jsonl").open("w", encoding="utf-8") as file:
             file.writelines(json.dumps(page) + "\n" for page in pages)
         counts = Counter(

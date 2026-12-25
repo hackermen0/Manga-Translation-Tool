@@ -120,17 +120,30 @@ export async function apiRunOcr(workspaceId: string, pageId: string): Promise<an
 }
 
 /**
- * Runs Japanese -> English translation.
+ * Translates what has no translation yet. `again` asks for the whole page and `bubble_id` for
+ * one bubble, even if they are translated already. Half-price requests can take minutes, so the
+ * server answers "working" now and then until the translation is done.
  */
-export async function apiRunTranslation(workspaceId: string, pageId: string): Promise<any> {
-    const response = await fetch(`${BACKEND_URL}/api/workspace/${workspaceId}/page/${pageId}/translate`, {
-        method: 'POST'
+export async function apiRunTranslation(
+    workspaceId: string,
+    pageId: string,
+    options: { again?: boolean; bubble_id?: number } = {}
+): Promise<any> {
+    const url = `${BACKEND_URL}/api/workspace/${workspaceId}/page/${pageId}/translate`;
+    let response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(options)
     });
-    if (!response.ok) {
-        const errData = await response.json().catch(() => ({}));
-        throw new Error(errData.detail || `Server responded with status ${response.status}`);
+    while (true) {
+        if (!response.ok) {
+            const errData = await response.json().catch(() => ({}));
+            throw new Error(errData.detail || `Server responded with status ${response.status}`);
+        }
+        const data = await response.json();
+        if (data.status !== 'working') return data;
+        response = await fetch(url);
     }
-    return response.json();
 }
 
 /**

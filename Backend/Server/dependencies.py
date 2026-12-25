@@ -44,11 +44,13 @@ def get_ocr_processor():
     return MangaOCRProcessor()
 
 
-@lru_cache(maxsize=None)
 def get_manga_translator():
+    """Made anew each time, so a changed key or model is used at once."""
+    from translation import settings
     from translation.translate import MangaTranslationEngine
 
-    return MangaTranslationEngine()
+    chosen = settings.load()
+    return MangaTranslationEngine(settings.active_key(), chosen.model, chosen.half_price)
 
 
 @lru_cache(maxsize=None)

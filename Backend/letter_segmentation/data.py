@@ -182,7 +182,7 @@ def draw_lettering(image, target, region, fonts, rng) -> None:
 
 
 def vary(image, region, target, rng):
-    """Random scale, flip, contrast and JPEG noise. Letters stay upright."""
+    """Random scale, sharpness, contrast and JPEG noise. Letters stay upright."""
     scale = rng.uniform(0.7, 1.4)
     shift = (1 - scale) * SIZE / 2
     turn = np.array([[scale, 0, shift], [0, scale, shift]], np.float32)
@@ -190,6 +190,10 @@ def vary(image, region, target, rng):
     image = cv2.warpAffine(image, turn, (SIZE, SIZE), flags=area, borderValue=(255,) * 3)
     region = cv2.warpAffine(region, turn, (SIZE, SIZE), flags=cv2.INTER_NEAREST)
     target = cv2.warpAffine(target, turn, (SIZE, SIZE), flags=cv2.INTER_NEAREST)
+    if rng.random() < 0.4:
+        # As if enlarged from a small scan, which many pages people bring are.
+        small = cv2.resize(image, None, fx=(f := rng.uniform(0.45, 0.9)), fy=f, interpolation=cv2.INTER_AREA)
+        image = cv2.resize(small, (SIZE, SIZE), interpolation=cv2.INTER_CUBIC)
     levels = image.astype(np.float32) * rng.uniform(0.8, 1.0) + rng.uniform(0, 40)
     image = np.clip(levels, 0, 255).astype(np.uint8)
     if rng.random() < 0.5:

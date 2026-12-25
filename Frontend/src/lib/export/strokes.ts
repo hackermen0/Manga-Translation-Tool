@@ -1,174 +1,147 @@
 /** Replays the redrawing tools' saved strokes onto a full-resolution canvas. */
-import type { RedrawingStroke } from '$lib/stores/EditorTypes';
+import type { Point, RedrawingStroke } from '$lib/stores/EditorTypes';
 import { applyHealResult, findAutoSourceOffset, healPatch } from '$lib/stores/HealEngine';
 
+/** The page the strokes are painted on, before any of them. All of one size. */
+export interface StrokeSources {
+	/** As scanned, for the restore brush. */
+	original: HTMLCanvasElement;
+	/** Pixels of the page with its lettering erased, for the healing brush. */
+	clean: Uint8ClampedArray;
+}
+
 /**
- * Applies every stroke to `ctx`. Tools are applied in a fixed order (eraser,
- * restore, heal, clone) that matches the layering of the editor overlays.
+ * Paints the strokes one after the other, so later ones cover earlier ones. The
+ * editor and the export both use this, so they always show the same page.
  */
 export function drawStrokes(
 	ctx: CanvasRenderingContext2D,
-	originalCtx: CanvasRenderingContext2D,
+	sources: StrokeSources,
 	strokes: RedrawingStroke[]
 ) {
-	drawEraserStrokes(ctx, strokes);
-	drawRestoreStrokes(ctx, originalCtx.canvas, strokes);
-	drawHealStrokes(ctx, originalCtx, strokes);
-	drawCloneStrokes(ctx, strokes);
+	for (const stroke of strokes) {
+		if (stroke.points.length === 0) continue;
+		if (stroke.type === 'restore') drawRestoreStroke(ctx, sources.original, stroke);
+		else if (stroke.type === 'heal') drawHealStroke(ctx, sources.clean, stroke);
+		else if (stroke.type === 'clone') drawCloneStroke(ctx, stroke);
+		else drawLine(ctx, stroke, stroke.brushColor || '#ffffff');
+	}
 }
 
-function drawEraserStrokes(ctx: CanvasRenderingContext2D, strokes: RedrawingStroke[]) {
-	const eraserStrokes = strokes.filter((s) => (s.type || 'eraser') === 'eraser');
-	for (const stroke of eraserStrokes) {
-		if (stroke.points.length < 1) continue;
-		ctx.beginPath();
-		ctx.moveTo(stroke.points[0].x, stroke.points[0].y);
-		for (let i = 1; i < stroke.points.length; i++) {
-			ctx.lineTo(stroke.points[i].x, stroke.points[i].y);
-		}
-		ctx.lineWidth = stroke.brushSize;
-		ctx.strokeStyle = stroke.brushColor || '#ffffff';
-		ctx.lineCap = 'round';
-		ctx.lineJoin = 'round';
-		ctx.stroke();
-	}
+function drawLine(ctx: CanvasRenderingContext2D, stroke: RedrawingStroke, color: string) {
+	ctx.beginPath();
+	stroke.points.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+	ctx.lineWidth = stroke.brushSize;
+	ctx.strokeStyle = color;
+	ctx.lineCap = 'round';
+	ctx.lineJoin = 'round';
+	ctx.stroke();
+}
+
+/**
+ * An empty canvas for painting strokes. Strokes read pixels back a lot; without the
+ * hint, browsers move the canvas off the graphics card at some point, and the same
+ * stroke then comes out slightly different.
+ */
+export function createStrokeCanvas(width: number, height: number): CanvasRenderingContext2D {
+	const canvas = document.createElement('canvas');
+	canvas.width = width;
+	canvas.height = height;
+	return canvas.getContext('2d', { willReadFrequently: true })!;
 }
 
 /** Paints the original page back through the brushed area. */
-function drawRestoreStrokes(
+function drawRestoreStroke(
 	ctx: CanvasRenderingContext2D,
 	original: HTMLCanvasElement,
-	strokes: RedrawingStroke[]
+	stroke: RedrawingStroke
 ) {
-	const { width, height } = original;
-	const restoreStrokes = strokes.filter((s) => s.type === 'restore');
-	if (restoreStrokes.length > 0) {
-		const maskCanvas = document.createElement('canvas');
-		maskCanvas.width = width;
-		maskCanvas.height = height;
-		const maskCtx = maskCanvas.getContext('2d')!;
-
-		for (const stroke of restoreStrokes) {
-			if (stroke.points.length < 1) continue;
-			maskCtx.beginPath();
-			maskCtx.moveTo(stroke.points[0].x, stroke.points[0].y);
-			for (let i = 1; i < stroke.points.length; i++) {
-				maskCtx.lineTo(stroke.points[i].x, stroke.points[i].y);
-			}
-			maskCtx.lineWidth = stroke.brushSize;
-			maskCtx.strokeStyle = 'white';
-			maskCtx.lineCap = 'round';
-			maskCtx.lineJoin = 'round';
-			maskCtx.stroke();
-		}
-
-		maskCtx.globalCompositeOperation = 'source-in';
-		maskCtx.drawImage(original, 0, 0, width, height);
-
-		ctx.drawImage(maskCanvas, 0, 0, width, height);
-	}
+	const mask = createStrokeCanvas(ctx.canvas.width, ctx.canvas.height);
+	drawLine(mask, stroke, 'white');
+	mask.globalCompositeOperation = 'source-in';
+	mask.drawImage(original, 0, 0);
+	ctx.drawImage(mask.canvas, 0, 0);
 }
 
-function drawHealStrokes(
+function drawHealStroke(
 	ctx: CanvasRenderingContext2D,
-	originalCtx: CanvasRenderingContext2D,
-	strokes: RedrawingStroke[]
+	clean: Uint8ClampedArray,
+	stroke: RedrawingStroke
 ) {
-	const { width, height } = originalCtx.canvas;
-	const healStrokes = strokes.filter((s) => s.type === 'heal');
-	if (healStrokes.length > 0) {
-		const origData = originalCtx.getImageData(0, 0, width, height).data;
-		const overlayImageData = ctx.getImageData(0, 0, width, height);
-		const overlayData = overlayImageData.data;
+	const { width, height } = ctx.canvas;
+	const pixels = ctx.getImageData(0, 0, width, height);
+	const anchor = stroke.sourceMode === 'manual' ? stroke.sourceAnchor : null;
+	const offset = anchor && {
+		x: anchor.x - stroke.points[0].x,
+		y: anchor.y - stroke.points[0].y
+	};
+	for (const point of stroke.points) {
+		healAt(pixels, clean, point, offset ?? null, stroke.brushSize / 2, stroke.hardness ?? 0.75);
+	}
+	ctx.putImageData(pixels, 0, 0);
+}
 
-		for (const stroke of healStrokes) {
-			const radius = stroke.brushSize / 2;
-			const hardness = stroke.hardness ?? 0.75;
-			const sourceMode = stroke.sourceMode ?? 'auto';
-			const sourceAnchor = stroke.sourceAnchor ?? null;
+/**
+ * Heals one dab of the brush in `pixels`, with texture taken from `offset` away, or
+ * from the best match nearby without one. Returns whether anything was changed.
+ */
+export function healAt(
+	pixels: ImageData,
+	clean: Uint8ClampedArray,
+	point: Point,
+	offset: Point | null,
+	radius: number,
+	hardness: number
+): boolean {
+	const { width, height } = pixels;
+	const size = Math.round(radius);
+	let source = offset && { x: point.x + offset.x, y: point.y + offset.y };
+	if (!source) {
+		const [x, y] = [Math.round(point.x), Math.round(point.y)];
+		const found = findAutoSourceOffset(clean, x, y, size, width, height);
+		source = { x: found.sourceX, y: found.sourceY };
+	}
+	const sourceX = Math.max(radius + 1, Math.min(width - radius - 1, source.x));
+	const sourceY = Math.max(radius + 1, Math.min(height - radius - 1, source.y));
+	const result = healPatch(
+		clean,
+		pixels.data,
+		sourceX,
+		sourceY,
+		point.x,
+		point.y,
+		size,
+		hardness,
+		width,
+		height
+	);
+	if (result) applyHealResult(pixels.data, width, result);
+	return !!result;
+}
 
-			for (const coords of stroke.points) {
-				let sourceX: number;
-				let sourceY: number;
-
-				if (sourceMode === 'manual' && sourceAnchor) {
-					const firstPoint = stroke.points[0];
-					const offsetX = sourceAnchor.x - firstPoint.x;
-					const offsetY = sourceAnchor.y - firstPoint.y;
-					sourceX = coords.x + offsetX;
-					sourceY = coords.y + offsetY;
-				} else {
-					const autoSource = findAutoSourceOffset(
-						origData,
-						Math.round(coords.x),
-						Math.round(coords.y),
-						Math.round(radius),
-						width,
-						height
-					);
-					sourceX = autoSource.sourceX;
-					sourceY = autoSource.sourceY;
-				}
-
-				sourceX = Math.max(radius + 1, Math.min(width - radius - 1, sourceX));
-				sourceY = Math.max(radius + 1, Math.min(height - radius - 1, sourceY));
-
-				const result = healPatch(
-					origData,
-					overlayData,
-					sourceX,
-					sourceY,
-					coords.x,
-					coords.y,
-					Math.round(radius),
-					hardness,
-					width,
-					height
-				);
-
-				if (result) {
-					applyHealResult(overlayImageData.data, width, result);
-				}
-			}
-		}
-		ctx.putImageData(overlayImageData, 0, 0);
+/** Copies pixels from a fixed offset, sampling the page as it was before the stroke. */
+function drawCloneStroke(ctx: CanvasRenderingContext2D, stroke: RedrawingStroke) {
+	const before = createStrokeCanvas(ctx.canvas.width, ctx.canvas.height);
+	before.drawImage(ctx.canvas, 0, 0);
+	const offset = { x: stroke.deltaX ?? 0, y: stroke.deltaY ?? 0 };
+	for (const point of stroke.points) {
+		cloneAt(ctx, before.canvas, point, offset, stroke.brushSize / 2);
 	}
 }
 
-/** Copies pixels from a fixed offset, sampling the page as it was before each stroke. */
-function drawCloneStrokes(ctx: CanvasRenderingContext2D, strokes: RedrawingStroke[]) {
-	const { width, height } = ctx.canvas;
-	const cloneStrokes = strokes.filter((s) => s.type === 'clone');
-	for (const stroke of cloneStrokes) {
-		if (stroke.points.length < 1) continue;
-		const strokeDeltaX = stroke.deltaX ?? 0;
-		const strokeDeltaY = stroke.deltaY ?? 0;
-		const brushRadius = stroke.brushSize / 2;
-
-		const cloneSourceCanvas = document.createElement('canvas');
-		cloneSourceCanvas.width = width;
-		cloneSourceCanvas.height = height;
-		const cloneSourceCtx = cloneSourceCanvas.getContext('2d')!;
-		cloneSourceCtx.drawImage(ctx.canvas, 0, 0);
-
-		for (const coords of stroke.points) {
-			ctx.save();
-			ctx.beginPath();
-			ctx.arc(coords.x, coords.y, brushRadius, 0, Math.PI * 2);
-			ctx.clip();
-
-			ctx.drawImage(
-				cloneSourceCanvas,
-				coords.x + strokeDeltaX - brushRadius,
-				coords.y + strokeDeltaY - brushRadius,
-				brushRadius * 2,
-				brushRadius * 2,
-				coords.x - brushRadius,
-				coords.y - brushRadius,
-				brushRadius * 2,
-				brushRadius * 2
-			);
-			ctx.restore();
-		}
-	}
+/** Stamps one round dab of `source`, taken from `offset` away. */
+export function cloneAt(
+	ctx: CanvasRenderingContext2D,
+	source: HTMLCanvasElement,
+	point: Point,
+	offset: Point,
+	radius: number
+) {
+	const [x, y, size] = [point.x - radius, point.y - radius, 2 * radius];
+	ctx.save();
+	ctx.beginPath();
+	ctx.arc(point.x, point.y, radius, 0, Math.PI * 2);
+	ctx.clip();
+	ctx.drawImage(source, x + offset.x, y + offset.y, size, size, x, y, size, size);
+	ctx.restore();
 }

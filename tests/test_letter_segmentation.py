@@ -1,5 +1,6 @@
 import numpy as np
 import pytest
+from PIL import Image
 
 from letter_segmentation.prepare import convert
 
@@ -16,10 +17,10 @@ def label(number, category=1, image=1, **attributes):
 
 def test_only_lettering_on_pages_at_hand_is_kept(tmp_path):
     (tmp_path / "Here").mkdir()
-    (tmp_path / "Here" / "001.jpg").touch()
+    Image.new("L", (700, 600)).save(tmp_path / "Here" / "001.jpg")
     coco = {
         "images": [
-            {"id": 1, "file_name": "Here/001.jpg", "book": "Here"},
+            {"id": 1, "file_name": "Here/001.jpg", "book": "Here", "width": 700, "height": 600},
             {"id": 2, "file_name": "Missing/001.jpg", "book": "Missing"},
         ],
         "annotations": [
@@ -33,6 +34,13 @@ def test_only_lettering_on_pages_at_hand_is_kept(tmp_path):
     text, sfx = page["letters"]
     assert (text["kind"], text["gold"], text["box"]) == ("text", True, [100, 100, 60, 80])
     assert (sfx["kind"], sfx["gold"], sfx["mask"]) == ("sfx", False, None)
+
+
+def test_pages_of_another_size_are_refused(tmp_path):
+    Image.new("L", (350, 300)).save(tmp_path / "001.jpg")
+    page = {"id": 1, "file_name": "001.jpg", "book": "Here", "width": 700, "height": 600}
+    with pytest.raises(SystemExit, match="21 May 2026"):
+        convert({"images": [page], "annotations": []}, tmp_path)
 
 
 def test_crops_ask_only_for_the_lettering_in_their_region(tmp_path):

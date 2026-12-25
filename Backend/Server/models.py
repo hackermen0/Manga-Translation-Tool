@@ -73,6 +73,23 @@ class GlossaryPayload(BaseModel):
     glossary: List[GlossaryEntryModel]
 
 
+class TranslationPreferencesPayload(BaseModel):
+    model: str
+    send_image: bool
+    half_price: bool = True
+
+
+class TranslateRequest(BaseModel):
+    """By default only bubbles without a translation are sent to Gemini."""
+
+    again: bool = False
+    bubble_id: int | None = None
+
+
+class ApiKeyPayload(BaseModel):
+    api_key: str
+
+
 class ReorderRequest(BaseModel):
     new_order: List[str]
 

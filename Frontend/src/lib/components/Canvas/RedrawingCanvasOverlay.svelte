@@ -1,8 +1,7 @@
 <script lang="ts">
 	import { BACKEND_URL } from '$lib/config';
 	import { editorState, historyManager } from '$lib';
-	import { healPatch, applyHealResult, findAutoSourceOffset } from '$lib/stores/HealEngine';
-	import type { RedrawingStroke } from '$lib/stores/EditorTypes';
+	import { cloneAt, createStrokeCanvas, drawStrokes, healAt, type StrokeSources } from '$lib/export/strokes';
 
 	let { intrinsicWidth, intrinsicHeight } = $props<{
 		intrinsicWidth: number;
@@ -14,10 +13,17 @@
 	let displayCanvas = $state<HTMLCanvasElement | undefined>(undefined);
 	let cursorCanvas = $state<HTMLCanvasElement | undefined>(undefined);
 
-	let originalPageCanvas: HTMLCanvasElement | null = null;
+	/** A page as it was before any strokes. */
+	interface LoadedPage extends StrokeSources {
+		cleanCanvas: HTMLCanvasElement;
+	}
+	let loadedPage = $state.raw<LoadedPage | null>(null);
+	let isReady = $derived(loadedPage !== null);
+
+	// The page with its strokes, and which of them it already has.
 	let editOverlayCanvas: HTMLCanvasElement | null = null;
+	let drawnStrokes: string[] = [];
 	let cloneSourceCanvas: HTMLCanvasElement | null = null;
-	let originalImageData: Uint8ClampedArray | null = null;
 	let activeOverlayImageData: ImageData | null = null;
 
 	let pendingSnapshot: any = null;
@@ -26,7 +32,6 @@
 	let cursorX = $state(0);
 	let cursorY = $state(0);
 	let showCursor = $state(false);
-	let isReady = $state(false);
 	let strokePoints: { x: number; y: number }[] = [];
 
 	let cloneDeltaX = 0;
@@ -46,49 +51,49 @@
 			(editorState.activeRedrawingTool === 'heal' || editorState.activeRedrawingTool === 'clone')
 	);
 
-	let lastLoadedPageId: string | null = null;
-	let lastLoadedUrl: string | null = null;
-
-	$effect(() => {
+	let imageUrls = $derived.by(() => {
 		const page = editorState.activePage;
-		if (!page || !isSessionActive) return;
-
-		const pageId = page.pageId;
-		const targetUrl = page.inpaintedUrl ?? page.originalUrl;
-
-		if (pageId !== lastLoadedPageId || targetUrl !== lastLoadedUrl) {
-			lastLoadedPageId = pageId;
-			lastLoadedUrl = targetUrl;
-			loadPageImage(targetUrl);
-		}
+		if (!page || !isSessionActive) return null;
+		// As one string, so that only a real change loads the images again.
+		return JSON.stringify([page.pageId, page.originalUrl, page.inpaintedUrl ?? page.originalUrl]);
 	});
 
-	function loadPageImage(imageUrl: string) {
-		isReady = false;
-		originalImageData = null;
-		const img = new Image();
-		img.crossOrigin = 'anonymous';
-		img.onload = () => {
-			const w = img.naturalWidth;
-			const h = img.naturalHeight;
+	$effect(() => {
+		loadedPage = null;
+		if (!imageUrls) return;
+		let current = true; // another page may be opened before the images arrive
+		const [, original, clean] = JSON.parse(imageUrls) as string[];
+		Promise.all([loadImage(original), loadImage(clean)])
+			.then(([originalImage, cleanImage]) => {
+				if (!current) return;
+				const { naturalWidth: width, naturalHeight: height } = cleanImage;
+				const cleanCtx = drawImage(cleanImage, width, height);
+				editOverlayCanvas = drawImage(cleanImage, width, height).canvas;
+				drawnStrokes = [];
+				loadedPage = {
+					original: drawImage(originalImage, width, height).canvas,
+					clean: cleanCtx.getImageData(0, 0, width, height).data,
+					cleanCanvas: cleanCtx.canvas
+				};
+			})
+			.catch((err) => console.error('Failed to load the page for redrawing:', err));
+		return () => (current = false);
+	});
 
-			originalPageCanvas = document.createElement('canvas');
-			originalPageCanvas.width = w;
-			originalPageCanvas.height = h;
-			const origCtx = originalPageCanvas.getContext('2d')!;
-			origCtx.drawImage(img, 0, 0);
-			originalImageData = origCtx.getImageData(0, 0, w, h).data;
+	function loadImage(url: string): Promise<HTMLImageElement> {
+		return new Promise((resolve, reject) => {
+			const img = new Image();
+			img.crossOrigin = 'anonymous';
+			img.onload = () => resolve(img);
+			img.onerror = () => reject(new Error(`Could not load ${url}`));
+			img.src = `${BACKEND_URL}${url}`;
+		});
+	}
 
-			editOverlayCanvas = document.createElement('canvas');
-			editOverlayCanvas.width = w;
-			editOverlayCanvas.height = h;
-			const editCtx = editOverlayCanvas.getContext('2d')!;
-			editCtx.drawImage(img, 0, 0);
-
-			renderDisplay();
-			isReady = true;
-		};
-		img.src = `${BACKEND_URL}${imageUrl}`;
+	function drawImage(img: HTMLImageElement, width: number, height: number) {
+		const ctx = createStrokeCanvas(width, height);
+		ctx.drawImage(img, 0, 0, width, height);
+		return ctx;
 	}
 
 	function renderDisplay() {
@@ -98,151 +103,27 @@
 		ctx.drawImage(editOverlayCanvas, 0, 0);
 	}
 
-	function resetCanvas() {
-		if (!editOverlayCanvas || !originalPageCanvas) return;
-		const editCtx = editOverlayCanvas.getContext('2d')!;
-		editCtx.drawImage(originalPageCanvas, 0, 0);
-	}
-
-	let lastStrokesJson = '';
-
 	$effect(() => {
-		const page = editorState.activePage;
-		if (!page || !isReady || !editOverlayCanvas || !originalPageCanvas || !originalImageData)
-			return;
+		// Resizing a canvas empties it, so a new size means painting it again.
+		void [intrinsicWidth, intrinsicHeight];
+		const strokes = editorState.activePage?.redrawingStrokes ?? [];
+		if (!displayCanvas) return;
+		if (!loadedPage || strokes.length === 0) {
+			// Nothing to add: the page underneath shows, with its own opacity.
+			displayCanvas.getContext('2d')!.clearRect(0, 0, intrinsicWidth, intrinsicHeight);
+		}
+		if (!loadedPage || !editOverlayCanvas) return;
 
-		const currentStrokesJson = JSON.stringify(page.redrawingStrokes);
-		if (currentStrokesJson === lastStrokesJson) return;
-		lastStrokesJson = currentStrokesJson;
-
-		resetCanvas();
-
-		const editCtx = editOverlayCanvas.getContext('2d')!;
-		const w = editOverlayCanvas.width;
-		const h = editOverlayCanvas.height;
-
-		page.redrawingStrokes.forEach((stroke) => {
-			if (stroke.type === 'eraser') {
-				if (stroke.points.length < 1) return;
-				editCtx.beginPath();
-				editCtx.moveTo(stroke.points[0].x, stroke.points[0].y);
-				for (let i = 1; i < stroke.points.length; i++) {
-					editCtx.lineTo(stroke.points[i].x, stroke.points[i].y);
-				}
-				editCtx.lineWidth = stroke.brushSize;
-				editCtx.strokeStyle = stroke.brushColor || '#ffffff';
-				editCtx.lineCap = 'round';
-				editCtx.lineJoin = 'round';
-				editCtx.stroke();
-			} else if (stroke.type === 'restore') {
-				if (stroke.points.length < 1) return;
-				const maskCanvas = document.createElement('canvas');
-				maskCanvas.width = w;
-				maskCanvas.height = h;
-				const maskCtx = maskCanvas.getContext('2d')!;
-
-				maskCtx.beginPath();
-				maskCtx.moveTo(stroke.points[0].x, stroke.points[0].y);
-				for (let i = 1; i < stroke.points.length; i++) {
-					maskCtx.lineTo(stroke.points[i].x, stroke.points[i].y);
-				}
-				maskCtx.lineWidth = stroke.brushSize;
-				maskCtx.strokeStyle = 'white';
-				maskCtx.lineCap = 'round';
-				maskCtx.lineJoin = 'round';
-				maskCtx.stroke();
-
-				maskCtx.globalCompositeOperation = 'source-in';
-				maskCtx.drawImage(originalPageCanvas!, 0, 0, w, h);
-
-				editCtx.drawImage(maskCanvas, 0, 0, w, h);
-			} else if (stroke.type === 'heal') {
-				const overlayImageData = editCtx.getImageData(0, 0, w, h);
-				const overlayData = overlayImageData.data;
-				const radius = stroke.brushSize / 2;
-				const hardness = stroke.hardness ?? 0.75;
-				const sourceMode = stroke.sourceMode ?? 'auto';
-				const sourceAnchor = stroke.sourceAnchor ?? null;
-
-				stroke.points.forEach((coords) => {
-					let sourceX: number;
-					let sourceY: number;
-
-					if (sourceMode === 'manual' && sourceAnchor) {
-						const firstPoint = stroke.points[0];
-						const offsetX = sourceAnchor.x - firstPoint.x;
-						const offsetY = sourceAnchor.y - firstPoint.y;
-						sourceX = coords.x + offsetX;
-						sourceY = coords.y + offsetY;
-					} else {
-						const autoSource = findAutoSourceOffset(
-							originalImageData!,
-							Math.round(coords.x),
-							Math.round(coords.y),
-							Math.round(radius),
-							w,
-							h
-						);
-						sourceX = autoSource.sourceX;
-						sourceY = autoSource.sourceY;
-					}
-
-					sourceX = Math.max(radius + 1, Math.min(w - radius - 1, sourceX));
-					sourceY = Math.max(radius + 1, Math.min(h - radius - 1, sourceY));
-
-					const result = healPatch(
-						originalImageData!,
-						overlayData,
-						sourceX,
-						sourceY,
-						coords.x,
-						coords.y,
-						Math.round(radius),
-						hardness,
-						w,
-						h
-					);
-
-					if (result) {
-						applyHealResult(overlayImageData.data, w, result);
-					}
-				});
-				editCtx.putImageData(overlayImageData, 0, 0);
-			} else if (stroke.type === 'clone') {
-				if (stroke.points.length < 1) return;
-				const strokeDeltaX = stroke.deltaX ?? 0;
-				const strokeDeltaY = stroke.deltaY ?? 0;
-				const brushRadius = stroke.brushSize / 2;
-
-				const strokeSourceCanvas = document.createElement('canvas');
-				strokeSourceCanvas.width = w;
-				strokeSourceCanvas.height = h;
-				const strokeSourceCtx = strokeSourceCanvas.getContext('2d')!;
-				strokeSourceCtx.drawImage(editOverlayCanvas!, 0, 0);
-
-				for (const coords of stroke.points) {
-					editCtx.save();
-					editCtx.beginPath();
-					editCtx.arc(coords.x, coords.y, brushRadius, 0, Math.PI * 2);
-					editCtx.clip();
-
-					editCtx.drawImage(
-						strokeSourceCanvas,
-						coords.x + strokeDeltaX - brushRadius,
-						coords.y + strokeDeltaY - brushRadius,
-						brushRadius * 2,
-						brushRadius * 2,
-						coords.x - brushRadius,
-						coords.y - brushRadius,
-						brushRadius * 2,
-						brushRadius * 2
-					);
-					editCtx.restore();
-				}
-			}
-		});
-
-		renderDisplay();
+		const wanted = strokes.map((s) => JSON.stringify(s));
+		const ctx = editOverlayCanvas.getContext('2d')!;
+		// New strokes go on top of what is there; anything else starts over.
+		if (!drawnStrokes.every((s, i) => s === wanted[i])) {
+			ctx.drawImage(loadedPage.cleanCanvas, 0, 0);
+			drawnStrokes = [];
+		}
+		drawStrokes(ctx, loadedPage, strokes.slice(drawnStrokes.length));
+		drawnStrokes = wanted;
+		if (strokes.length > 0) renderDisplay();
 	});
 
 	function renderCursorHUD() {
@@ -399,91 +280,24 @@
 		};
 	}
 
-	function applyHealAtPoint(destX: number, destY: number) {
-		if (!originalPageCanvas || !editOverlayCanvas) return;
-
-		const editCtx = editOverlayCanvas.getContext('2d')!;
-		const w = originalPageCanvas.width;
-		const h = originalPageCanvas.height;
-		const radius = editorState.brushSize / 2;
-
-		const overlayImageData = activeOverlayImageData ?? editCtx.getImageData(0, 0, w, h);
-		const overlayData = overlayImageData.data;
-
-		let sourceX: number;
-		let sourceY: number;
-
-		if (editorState.healSourceMode === 'manual' && editorState.healSourceAnchor) {
-			if (strokePoints.length > 0) {
-				const firstPoint = strokePoints[0];
-				const offsetX = editorState.healSourceAnchor.x - firstPoint.x;
-				const offsetY = editorState.healSourceAnchor.y - firstPoint.y;
-				sourceX = destX + offsetX;
-				sourceY = destY + offsetY;
-			} else {
-				sourceX = editorState.healSourceAnchor.x;
-				sourceY = editorState.healSourceAnchor.y;
-			}
-		} else {
-			const autoSource = findAutoSourceOffset(
-				originalImageData!,
-				Math.round(destX),
-				Math.round(destY),
-				Math.round(radius),
-				w,
-				h
-			);
-			sourceX = autoSource.sourceX;
-			sourceY = autoSource.sourceY;
-		}
-
-		sourceX = Math.max(radius + 1, Math.min(w - radius - 1, sourceX));
-		sourceY = Math.max(radius + 1, Math.min(h - radius - 1, sourceY));
-
-		const result = healPatch(
-			originalImageData!,
-			overlayData,
-			sourceX,
-			sourceY,
-			destX,
-			destY,
-			Math.round(radius),
-			editorState.healBrushHardness,
-			w,
-			h
-		);
-
-		if (result) {
-			applyHealResult(overlayImageData.data, w, result);
-			editCtx.putImageData(overlayImageData, 0, 0);
+	function applyHealAtPoint(point: { x: number; y: number }) {
+		if (!loadedPage || !editOverlayCanvas || !activeOverlayImageData) return;
+		const anchor = editorState.healSourceMode === 'manual' ? editorState.healSourceAnchor : null;
+		const offset = anchor && { x: anchor.x - strokePoints[0].x, y: anchor.y - strokePoints[0].y };
+		const { brushSize, healBrushHardness } = editorState;
+		if (
+			healAt(activeOverlayImageData, loadedPage.clean, point, offset, brushSize / 2, healBrushHardness)
+		) {
+			editOverlayCanvas.getContext('2d')!.putImageData(activeOverlayImageData, 0, 0);
 			renderDisplay();
 		}
 	}
 
-	function applyCloneAtPoint(destX: number, destY: number) {
+	function applyCloneAtPoint(point: { x: number; y: number }) {
 		if (!editOverlayCanvas || !cloneSourceCanvas) return;
-
-		const editCtx = editOverlayCanvas.getContext('2d')!;
-		const brushRadius = editorState.brushSize / 2;
-
-		editCtx.save();
-		editCtx.beginPath();
-		editCtx.arc(destX, destY, brushRadius, 0, Math.PI * 2);
-		editCtx.clip();
-
-		editCtx.drawImage(
-			cloneSourceCanvas,
-			destX + cloneDeltaX - brushRadius,
-			destY + cloneDeltaY - brushRadius,
-			brushRadius * 2,
-			brushRadius * 2,
-			destX - brushRadius,
-			destY - brushRadius,
-			brushRadius * 2,
-			brushRadius * 2
-		);
-		editCtx.restore();
-
+		const ctx = editOverlayCanvas.getContext('2d')!;
+		const offset = { x: cloneDeltaX, y: cloneDeltaY };
+		cloneAt(ctx, cloneSourceCanvas, point, offset, editorState.brushSize / 2);
 		renderDisplay();
 	}
 
@@ -514,7 +328,7 @@
 			}
 
 			pendingSnapshot = historyManager.captureSnapshot(editorState.activePageId!);
-			applyHealAtPoint(coords.x, coords.y);
+			applyHealAtPoint(coords);
 		} else if (tool === 'clone') {
 			if (editorState.isAltPressed) {
 				editorState.cloneSource = { x: coords.x, y: coords.y };
@@ -539,15 +353,14 @@
 			}
 
 			if (editOverlayCanvas) {
-				cloneSourceCanvas = document.createElement('canvas');
-				cloneSourceCanvas.width = editOverlayCanvas.width;
-				cloneSourceCanvas.height = editOverlayCanvas.height;
-				const cloneSourceCtx = cloneSourceCanvas.getContext('2d')!;
+				const { width, height } = editOverlayCanvas;
+				const cloneSourceCtx = createStrokeCanvas(width, height);
 				cloneSourceCtx.drawImage(editOverlayCanvas, 0, 0);
+				cloneSourceCanvas = cloneSourceCtx.canvas;
 			}
 
 			pendingSnapshot = historyManager.captureSnapshot(editorState.activePageId!);
-			applyCloneAtPoint(coords.x, coords.y);
+			applyCloneAtPoint(coords);
 		}
 	}
 
@@ -588,9 +401,9 @@
 		if (dist >= stepSize) {
 			strokePoints.push(coords);
 			if (tool === 'heal') {
-				applyHealAtPoint(coords.x, coords.y);
+				applyHealAtPoint(coords);
 			} else if (tool === 'clone') {
-				applyCloneAtPoint(coords.x, coords.y);
+				applyCloneAtPoint(coords);
 			}
 		}
 	}
@@ -605,10 +418,11 @@
 
 		if (strokePoints.length > 0) {
 			const lastCoord = getIntrinsicCoordinates(e.clientX, e.clientY);
+			strokePoints.push(lastCoord);
 			if (tool === 'heal') {
-				applyHealAtPoint(lastCoord.x, lastCoord.y);
+				applyHealAtPoint(lastCoord);
 			} else if (tool === 'clone') {
-				applyCloneAtPoint(lastCoord.x, lastCoord.y);
+				applyCloneAtPoint(lastCoord);
 			}
 		}
 
@@ -650,7 +464,8 @@
 				pendingSnapshot = null;
 			}
 
-			lastStrokesJson = JSON.stringify(editorState.activePage.redrawingStrokes);
+			// Painted while it was drawn.
+			drawnStrokes = editorState.activePage.redrawingStrokes.map((s) => JSON.stringify(s));
 			editorState.saveRedrawingStrokes();
 		}
 
@@ -681,7 +496,7 @@
 	onpointerenter={handlePointerEnter}
 	onpointerleave={handlePointerLeave}
 >
-	{#if isSessionActive && isReady}
+	{#if isSessionActive}
 		<canvas
 			bind:this={displayCanvas}
 			width={intrinsicWidth}

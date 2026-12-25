@@ -1,165 +1,324 @@
+"""Translates manga text with Google Gemini, using as few tokens as gives a good result.
+
+Output tokens cost several times more than input, and thinking counts as output. So
+Gemini is asked for the English only, one short line per entry, with thinking turned down.
+"""
+
 from __future__ import annotations
 
-import json
-import os
+import re
 import time
 from pathlib import Path
 from typing import Any
-import dotenv
+
+from . import settings, usage
+from .plan import box_of
 
 try:
     from google import genai
     from google.genai import types
-    from google.genai.errors import APIError
 except ImportError:
     genai = None
     types = None
-    APIError = Exception
 
-# Paths are given outright because dotenv only looks in the current folder and up
-# when the server runs with --reload. The nearest file wins.
-for _folder in Path(__file__).resolve().parents[:3]:
-    dotenv.load_dotenv(_folder / ".env")
+TIMEOUT_MS = 180_000
+# Giving up on a half-price request early could mean paying for an answer nobody receives.
+HALF_PRICE_TIMEOUT_MS = 900_000
+BUSY_DELAYS = (3, 6, 12, 24)
+HALF_PRICE_BUSY_DELAYS = (5, 10, 20, 40, 60)
+MAX_IMAGE_BYTES = 10_000_000
+IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
 
 
-def build_system_prompt(
-    glossary: list[dict[str, str]] | None = None, has_sfx: bool = False
+class TranslationError(Exception):
+    """A failed translation, with a message meant for the user."""
+
+
+def build_instructions(
+    has_image: bool, has_art: bool, has_context: bool, terms: list[dict[str, str]]
 ) -> str:
-    """Build the translation instructions, including any project glossary terms."""
-    guidelines = [
-        "Maintain the natural flow, emotional intensity, and character voices of the scene.",
-        "Resolve missing pronouns by analyzing the reading sequence flow.",
-        "Keep translations concise so they fit comfortably inside bubble boundaries.",
-        "The input is a JSON array of objects, each containing a 'ja_text' field.",
-        "You must return a JSON array where each object retains its 'bubble_id', and you add a new 'en_text' field containing the English translation.",
-        "Return ONLY valid JSON array. Do not add markdown code blocks (```json) or prose.",
-    ]
-    if has_sfx:
-        guidelines.insert(
-            3,
-            "Entries with 'is_sfx' set to true are lettered in the artwork, outside speech bubbles. "
-            "For a sound effect, give the short English sound or action word an English comic would "
-            "letter there, one word where possible: ビクッ is FLINCH, ドキドキ is BA-DUMP, じーっ is "
-            "STARE. If the text is instead a thought, an aside or a caption, translate it in full "
-            "like any other line. The Japanese was read automatically and may be wrong; if it makes "
-            "no sense, choose the sound that fits the lines around it.",
+    """The instructions, with only the parts that this page needs."""
+    lines = ["You translate manga from Japanese into natural, concise English for lettering."]
+    if has_image:
+        lines += [
+            "The image is the page.",
+            "Each input line is: id|box|type|text",
+            "- box: where the entry is on the image, as ymin xmin ymax xmax from 0 to 1000.",
+            "- text: the Japanese as read by OCR. It is often wrong, so read the lettering in the "
+            "box yourself and translate what is printed there.",
+        ]
+    else:
+        lines += [
+            "Each input line is: id|type|text",
+            "- text: the Japanese as read by OCR. It may be wrong; if it makes no sense, choose "
+            "the meaning that fits the lines around it.",
+        ]
+    if has_art:
+        lines.append(
+            '- type "art" is lettering in the artwork. For a sound effect, give the one short sound '
+            "or action word an English comic would letter there: ビクッ is FLINCH, ドキドキ is "
+            "BA-DUMP, じーっ is STARE. Translate thoughts, asides and captions in full."
         )
-    if glossary:
-        terms = {entry["source"]: entry["target"] for entry in glossary}
-        guidelines.insert(
-            3,
-            "STRICTLY adhere to this terminology glossary mapping: "
-            + json.dumps(terms, ensure_ascii=False),
+    if has_context:
+        lines.append('- Lines starting with "done" are already translated. Only use them as context.')
+    if has_image:
+        lines.append("Use the picture to see who is speaking and what a sound effect describes.")
+    lines.append("Keep each character's voice. A sentence may continue in the next entry.")
+    if terms:
+        lines.append(
+            "Always translate: " + "; ".join(f"{t['source']} = {t['target']}" for t in terms)
         )
+    lines.append("Reply with one line per entry and nothing else: id|English")
+    return "\n".join(lines)
 
+
+def build_input(
+    entries: list[dict], context: list[dict], view: tuple[int, int, int, int] | None
+) -> str:
+    """One line per entry. `view` is the part of the page in the image, as x, y, width, height."""
+
+    def clean(text: str | None) -> str:
+        return re.sub(r"\s+", " ", text or "").replace("|", "｜").strip()
+
+    lines = [f"done|{clean(b.get('ja_text'))}|{clean(b.get('en_text'))}" for b in context]
+    for entry in entries:
+        fields = [str(entry["id"])]
+        if view:
+            left, top, width, height = view
+            x1, y1, x2, y2 = box_of(entry)
+            fields.append(" ".join(
+                str(min(1000, max(0, round(value))))
+                for value in (
+                    (y1 - top) / height * 1000, (x1 - left) / width * 1000,
+                    (y2 - top) / height * 1000, (x2 - left) / width * 1000,
+                )
+            ))
+        fields += ["art" if entry.get("is_sfx") else "bubble", clean(entry.get("ja_text"))]
+        lines.append("|".join(fields))
+    return "\n".join(lines)
+
+
+def read_answer(text: str, wanted: set[int]) -> dict[int, str]:
+    """The English by bubble id. Reads line by line, so one bad line never spoils the rest."""
+    texts = {}
+    for line in text.splitlines():
+        # Some models repeat the box and type first.
+        match = re.match(r"\s*(\d+)\s*\|(?:[\d ]+\|)?(?:(?:art|bubble)\|)?(.*)", line)
+        if match and int(match[1]) in wanted:
+            texts[int(match[1])] = match[2].strip()
+    return texts
+
+
+def page_picture(path: Path, entries: list[dict]) -> tuple[bytes, str, tuple[int, int, int, int], str]:
+    """
+    The part of the page around the entries: its bytes, type, place on the page and the detail
+    to view it in. Gemini charges by detail, not size: 1,120 tokens for high, 560 for medium
+    and 280 for low. One page is readable at medium, and a two-page spread needs high.
+    """
+    import cv2
+    import numpy as np
+
+    data = path.read_bytes()
+    page = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+    if page is None:
+        raise TranslationError("The page image could not be read.")
+    height, width = page.shape[:2]
+    boxes = [box_of(e) for e in entries]
+    margin = round(height * 0.12)  # enough to see who is speaking
+    left = max(0, min(b[0] for b in boxes) - margin)
+    top = max(0, min(b[1] for b in boxes) - margin)
+    right = min(width, max(b[2] for b in boxes) + margin)
+    bottom = min(height, max(b[3] for b in boxes) + margin)
+    if (right - left) * (bottom - top) > 0.7 * width * height:
+        left, top, right, bottom = 0, 0, width, height
+
+    single = width / 2 if width > height else width
+    pages = (right - left) * (bottom - top) / (single * min(height, 1.5 * single))
+    detail = "HIGH" if pages > 1.3 else "MEDIUM" if pages > 0.35 else "LOW"
+
+    view = (left, top, right - left, bottom - top)
+    mime = IMAGE_TYPES.get(path.suffix.lower())
+    if view == (0, 0, width, height) and mime and len(data) <= MAX_IMAGE_BYTES:
+        return data, mime, view, detail
+    part = cv2.imencode(".jpg", page[top:bottom, left:right], [cv2.IMWRITE_JPEG_QUALITY, 92])[1]
+    return part.tobytes(), "image/jpeg", view, detail
+
+
+def explain_failure(error: Exception, half_price: bool = False) -> str:
+    """Say in plain words why Gemini could not translate, and what to do about it."""
+    details = str(error)
+    code = getattr(error, "code", None)
+    if code == 401 or "API_KEY_INVALID" in details or "API key not valid" in details:
+        return "Gemini did not accept the API key. Check it in Settings > Translation."
+    if code == 429 and "limit: 0" in details or code in (400, 403) and "billing" in details.lower():
+        return (
+            "This model needs billing set up for your API key. Set it up in Google AI Studio, "
+            "or choose a model with a free tier in Settings > Translation."
+        )
+    if code == 403:
+        return "This API key is not allowed to use the chosen model. Try another in Settings > Translation."
+    if code == 404:
+        return "Google has no model with that name. Choose another in Settings > Translation."
+    if code == 429:
+        return (
+            "This API key has reached its Gemini usage limit. Wait a while and try again, "
+            "or check the key's limits and billing in Google AI Studio."
+        )
+    if is_busy(error) and half_price:
+        return (
+            "Google has no room for half-price requests right now. Try again later, or turn off "
+            "half price in Settings > Translation."
+        )
+    if is_busy(error):
+        return "Gemini is overloaded right now. Try again in a few minutes."
+    if "timed out" in details.lower() or "timeout" in type(error).__name__.lower():
+        return "Gemini took too long to answer. Try again."
+    return details
+
+
+def is_busy(error: Exception) -> bool:
+    details = str(error)
     return (
-        "You are an expert Japanese-to-English manga scanlation translator.\n"
-        "Translate the provided list of sequential speech bubble texts.\n\n"
-        "Guidelines:\n"
-        + "\n".join(f"{i}. {text}" for i, text in enumerate(guidelines, start=1))
+        getattr(error, "code", None) == 503
+        or "high demand" in details.lower()
+        or "UNAVAILABLE" in details
     )
 
 
 class MangaTranslationEngine:
-    def __init__(self, model_name: str = "gemini-2.5-flash"):
-        """
-        Initializes the Gemini client using environment variables.
-        """
+    def __init__(self, api_key: str, model_name: str, half_price: bool = False):
         if genai is None or types is None:
             raise ImportError(
                 "google-genai is required. Please run: pip install google-genai"
             )
-
-        api_key = os.getenv("GEMINI_API_KEY")
         if not api_key:
-            raise ValueError("GEMINI_API_KEY not found in environment variables.")
+            raise TranslationError("Add a Gemini API key in Settings > Translation first.")
 
-        self.client = genai.Client(api_key=api_key)
+        self.api_key = api_key
         self.model_name = model_name
+        self.half_price = half_price
+        timeout = HALF_PRICE_TIMEOUT_MS if half_price else TIMEOUT_MS
+        self.client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=timeout))
 
-    def translate_page_bubbles(
-        self,
-        bubble_metadata: list[dict[str, Any]],
-        max_retries: int = 5,
-        initial_delay: float = 2.0,
-        glossary: list[dict[str, str]] | None = None,
-    ) -> list[dict[str, Any]]:
+    def _ask(
+        self, contents: Any, max_output: int, half_price: bool, detail: str | None = None,
+        careful: bool = False, **config: Any,
+    ) -> tuple[str, dict]:
         """
-        Sends sequential bubble data to the Gemini API with automatic exponential backoff
-        retries to handle 503 server demand spikes gracefully.
+        Send one request and return the reply and what it cost. Refused requests are free, so
+        a setting the model does not know is dropped and the request sent again.
         """
-        if not bubble_metadata:
-            return []
-
-        input_data_str = json.dumps(bubble_metadata, ensure_ascii=False, indent=2)
-        system_prompt = build_system_prompt(
-            glossary, has_sfx=any(b.get("is_sfx") for b in bubble_metadata)
-        )
-        delay = initial_delay
-
-        for attempt in range(max_retries):
+        model = settings.find_model(self.model_name)
+        thinking = ["low"] if careful else [model["thinking"]] if model else ["minimal", "low"]
+        while True:
+            options = dict(config)
+            if thinking:
+                options["thinking_config"] = types.ThinkingConfig(thinking_level=thinking[0])
+            if detail:
+                options["media_resolution"] = f"MEDIA_RESOLUTION_{detail}"
+            if half_price:
+                options["service_tier"] = "flex"
+            # A limit, so a reply that goes wrong cannot run up a bill.
+            room_to_think = 0 if thinking[:1] == ["minimal"] else 4000
             try:
                 response = self.client.models.generate_content(
                     model=self.model_name,
-                    contents=input_data_str,
+                    contents=contents,
                     config=types.GenerateContentConfig(
-                        system_instruction=system_prompt,
-                        response_mime_type="application/json",
+                        max_output_tokens=max_output + room_to_think, **options
                     ),
                 )
-
-                if not response.text:
-                    raise ValueError("Received an empty response from the Gemini API.")
-
-                return json.loads(response.text)
-
-            except (APIError, Exception) as e:
-                error_msg = str(e)
-                is_server_busy = (
-                    "503" in error_msg
-                    or "high demand" in error_msg.lower()
-                    or "UNAVAILABLE" in error_msg
-                )
-
-                if is_server_busy and attempt < max_retries - 1:
-                    print(
-                        f"[Attempt {attempt + 1}/{max_retries}] Gemini Server busy (503). Retrying in {delay}s..."
-                    )
-                    time.sleep(delay)
-                    delay *= 2
+                break
+            except Exception as e:
+                code, details = getattr(e, "code", None), str(e).lower()
+                if code == 400 and "thinking" in details and thinking:
+                    thinking = thinking[1:]
+                elif code == 400 and "resolution" in details and detail:
+                    detail = None
+                elif half_price and (
+                    code == 429 and "limit: 0" in details
+                    or code in (400, 403, 404) and re.search(r"\bflex\b|service.?tier", details)
+                ):
+                    half_price = False  # free keys and some models have no half-price service
                 else:
-                    print(f"Gemini API translation pipeline failed permanently: {e}")
-                    return bubble_metadata
+                    raise
+        count = response.usage_metadata
+        spent = usage.record(
+            self.model_name,
+            (count.prompt_token_count or 0) if count else 0,
+            (count.candidates_token_count or 0) + (count.thoughts_token_count or 0) if count else 0,
+            half_price,
+        )
+        return response.text or "", spent
 
-        return bubble_metadata
+    def _failure(self, error: Exception, half_price: bool = False) -> TranslationError:
+        """The error to show, with the key taken out in case it was quoted back."""
+        print(f"Gemini request failed: {str(error).replace(self.api_key, '[API key]')}")
+        if isinstance(error, TranslationError):
+            return error
+        return TranslationError(
+            explain_failure(error, half_price).replace(self.api_key, "[API key]")
+        )
 
+    def check(self) -> None:
+        """Raise TranslationError unless the key works with the chosen model. Costs about 10 tokens."""
+        try:
+            self._ask("Reply: OK", max_output=16, half_price=False)
+        except Exception as e:
+            raise self._failure(e) from None
 
-if __name__ == "__main__":
-    mock_sorted_pipeline_data = [
-        {
-            "bubble_id": 0,
-            "bbox": {"x1": 365, "y1": 49, "x2": 409, "y2": 138},
-            "original_text": "きゃっ",
-            "area_px": 2493,
-        },
-        {
-            "bubble_id": 1,
-            "bbox": {"x1": 464, "y1": 244, "x2": 666, "y2": 585},
-            "original_text": "勝手な事ほざいてんじゃないわよ！！",
-            "area_px": 40638,
-        },
-        {
-            "bubble_id": 2,
-            "bbox": {"x1": 524, "y1": 757, "x2": 660, "y2": 914},
-            "original_text": "いきなりどうしちゃったの逢坂さん．．．こわいっ",
-            "area_px": 15358,
-        },
-    ]
-
-    translator = MangaTranslationEngine()
-
-    print("Dispatching payload to Gemini...")
-    results = translator.translate_page_bubbles(mock_sorted_pipeline_data)
-
-    print("\nFinal API Translated Payload Output:")
-    print(json.dumps(results, ensure_ascii=False, indent=2))
+    def translate_page(
+        self,
+        entries: list[dict],
+        glossary: list[dict[str, str]] | None = None,
+        image_path: Path | None = None,
+        context: list[dict] | None = None,
+        careful: bool = False,
+    ) -> tuple[dict[int, str], dict]:
+        """
+        Translate the entries, given in reading order. Returns the English by bubble id and what
+        it cost. Entries Gemini skipped are missing; those with nothing to translate are ''.
+        `careful` allows some thinking, which costs more but gets difficult lines right.
+        """
+        context = context or []
+        try:
+            contents: Any
+            if image_path:
+                data, mime, view, detail = page_picture(image_path, entries)
+                contents = [
+                    types.Part.from_bytes(data=data, mime_type=mime),
+                    build_input(entries, context, view),
+                ]
+            else:
+                detail = None
+                contents = build_input(entries, context, None)
+            instructions = build_instructions(
+                has_image=image_path is not None,
+                has_art=any(e.get("is_sfx") for e in entries),
+                has_context=bool(context),
+                terms=glossary or [],
+            )
+            length = sum(len(e.get("ja_text") or "") for e in entries)
+            delays = list(HALF_PRICE_BUSY_DELAYS if self.half_price else BUSY_DELAYS)
+            while True:
+                try:
+                    reply, spent = self._ask(
+                        contents,
+                        max_output=300 + 60 * len(entries) + 3 * length,
+                        half_price=self.half_price,
+                        detail=detail,
+                        careful=careful,
+                        system_instruction=instructions,
+                    )
+                    break
+                except Exception as e:
+                    if not is_busy(e) or not delays:
+                        raise
+                    print(f"Gemini is busy. Trying again in {delays[0]}s...")
+                    time.sleep(delays.pop(0))
+            texts = read_answer(reply, {e["id"] for e in entries})
+            if not texts:
+                raise TranslationError("Gemini sent back a reply that could not be read. Try again.")
+            return texts, spent
+        except Exception as e:
+            raise self._failure(e, self.half_price) from None

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_TYPESET_STYLE } from '$lib/stores/EditorTypes';
-import { autoFitFontSize, getBBox, tokenizeText } from './textLayout';
+import { DEFAULT_TYPESET_STYLE, type TypesetStyle } from '$lib/stores/EditorTypes';
+import { drawPieces } from './renderPage';
+import { autoFitFontSize, getBBox, toFontText, tokenizeText } from './textLayout';
 
 describe('getBBox', () => {
 	it('encloses every point of the bubble', () => {
@@ -25,6 +26,52 @@ describe('tokenizeText', () => {
 	it('never loses characters', () => {
 		const text = 'WAIT--  what?\nNo - way';
 		expect(tokenizeText(text).join('')).toBe(text);
+	});
+});
+
+describe('toFontText', () => {
+	it('avoids the Komika Hands apostrophe that looks like a double quote', () => {
+		expect(toFontText("IT'S 'EM", 'Komika Hands')).toBe('IT\u2019S \u2019EM');
+	});
+
+	it('leaves other fonts alone', () => {
+		expect(toFontText("IT'S", 'CC Wild Words')).toBe("IT'S");
+	});
+});
+
+describe('drawPieces', () => {
+	const pieces = [
+		{ text: 'DID YOU', x: 5, y: 0 },
+		{ text: 'SNACK?', x: 5, y: 8 }
+	];
+
+	function draw(style: Partial<TypesetStyle>) {
+		const calls: string[] = [];
+		const ctx = {
+			lineWidth: 0,
+			strokeText: (text: string) => calls.push(`border ${text}`),
+			fillText: (text: string) => calls.push(`letters ${text}`)
+		};
+		drawPieces(ctx as unknown as CanvasRenderingContext2D, pieces, {
+			...DEFAULT_TYPESET_STYLE,
+			...style
+		});
+		return { calls, lineWidth: ctx.lineWidth };
+	}
+
+	it('never draws a border over letters', () => {
+		const { calls, lineWidth } = draw({ outline: true, outlineWidth: 4 });
+		expect(calls).toEqual([
+			'border DID YOU',
+			'border SNACK?',
+			'letters DID YOU',
+			'letters SNACK?'
+		]);
+		expect(lineWidth).toBe(4); // as thick as the editor draws it
+	});
+
+	it('draws only letters when there is no border', () => {
+		expect(draw({ outline: false }).calls).toEqual(['letters DID YOU', 'letters SNACK?']);
 	});
 });
 

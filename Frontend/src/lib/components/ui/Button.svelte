@@ -14,6 +14,7 @@
 		disabled?: boolean;
 		href?: string;
 		title?: string;
+		type?: 'button' | 'submit';
 	}
 
 	let {
@@ -25,6 +26,7 @@
 		icon,
 		disabled = false,
 		href,
+		type,
 		...props
 	}: Props = $props();
 
@@ -51,7 +53,13 @@
 	);
 </script>
 
-<Button.Root class={classes} onclick={onclick} disabled={disabled} href={href} {...props}>
+<Button.Root
+	class={classes}
+	{onclick}
+	{disabled}
+	{...href ? { href } : { type }}
+	{...props}
+>
 	{#if icon}
 		{@const Icon = icon}
 		<Icon class="h-4 w-4" />

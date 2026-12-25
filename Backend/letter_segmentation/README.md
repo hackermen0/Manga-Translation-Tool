@@ -6,15 +6,15 @@ A small model that marks which pixels are lettering inside a region drawn around
 
 | What | Where | Terms |
 |---|---|---|
-| Pages | [Manga109-s](http://www.manga109.org/en/download_s.html), requested separately | No passing on to third parties. Trained models may be published if the use of Manga109-s is stated clearly. |
+| Pages | [Manga109-s](https://huggingface.co/datasets/hal-utokyo/Manga109-s), the release of 21 May 2026. Older ones have other page sizes and are refused. | No passing on to third parties. Trained models may be published if the use of Manga109-s is stated clearly. |
 | Masks | [manga109-segmentation](https://huggingface.co/datasets/mayocream/manga109-segmentation) v3.0.0 | Each source keeps its terms. Only text and sound effect masks are used. |
-| Fonts | Any Japanese fonts under the [SIL OFL](https://openfontlicense.org/) | Optional, for synthetic lettering |
+| Fonts | Any Japanese fonts under the [SIL OFL](https://openfontlicense.org/) | For made-up sound effects. The notebook downloads 15 of them. |
 
-Never commit pages, crops or labels here. If you train on Kaggle or Colab, keep the pages in a private dataset that isn't shared with anyone.
+Never commit pages, crops or labels here. If you train on Kaggle or Colab, keep the notebook private.
 
 ## Steps
 
-[`train.ipynb`](train.ipynb) runs all of these. By hand, from `Backend`:
+[`train.ipynb`](train.ipynb) does everything on Kaggle or Colab. You only need access to Manga109-s on Hugging Face and a read token; the code comes from the main branch of this repository, so push changes before training with them. By hand, from `Backend`:
 
 ```bash
 pip install pycocotools onnx onnxruntime

@@ -1,0 +1,143 @@
+# To do
+
+Started 24 December 2026, from comparing a finished 7-page chapter with its original.
+Tick items with `[x]` when they are done **and checked on a real page**.
+
+Scores to beat (one reviewer's judgement of that chapter):
+
+| Area | Score |
+| --- | --- |
+| Finding text | 7/10 |
+| Speech and thoughts, meaning | 7/10 (about 37 of 43 right) |
+| Sound effects, meaning | 3/10 (about 4 of 15 right) |
+| Sound effects, look | 7/10 |
+| Cleaning | 8/10 |
+| Lettering | 5/10 |
+
+## 1. Quick fixes
+
+- [x] **Apostrophes:** Komika Hands (regular and bold) draws `'` as a double quote, giving `IT"S`. Use the curly `’` instead, in the editor and the export.
+- [x] **Sliced text:** in the export, each line's border is painted over the line above it. Draw all borders first, then all letters.
+- [x] **Hidden translation failures:** when Gemini fails, the server still reports success and leaves the text as it was. Show an error instead.
+- [x] **Long words:** a word too long for its line wraps in the editor but runs off the side in the export ("SO HAPPY~~~..." on page 7)
+
+## 2. Reading and translation
+
+Most wrong meanings start as misread Japanese. The translator only gets the text, so it cannot notice.
+
+- [x] **Replace the retired Gemini model.** The app asked for `gemini-2.5-flash`, which Google has redirected to the smaller `gemini-3.5-flash-lite` since 1 December 2026. Use `gemini-helium` (has a free tier and accepts images), with the least thinking: the default took 80 seconds for one page and cost far more
+- [ ] **Let Gemini see the page along with the text**, so it can correct misread words. Tested on 25 December 2026 with Gemini Helium: of the 19 wrong lines in section 7, text only fixed 4 and text plus the page fixed all 19.
+  - [x] Try it on the 7 pages
+  - [x] Add it to the app, off until turned on in Settings
+  - [ ] Keep names spelled the same on every page (the test gave both "Akkun" and "Ak-kun"). Part of section 8
+- [x] **Check the cheaper requests on a whole chapter.** Compared on 25 December 2026, one run each, 57 lines judged by one reviewer against the art:
+
+  | Version | Right | Weak | Wrong | Cost of 7 pages |
+  | --- | --- | --- | --- | --- |
+  | Old Flash model, text only | 36 | 7 | 14 | unknown |
+  | Gemini Helium, text only | 36 | 9 | 12 | 0.36¢ |
+  | Gemini Helium, text and page image | 54 | 3 | 0 | 0.92¢ |
+
+  Decided: the page image stays off by default, because cost comes first. Users can turn it on in Settings.
+
+- [ ] Check the sound effect wording: the translator should give short sound words, and full sentences for thoughts and captions
+- [x] Send bubbles in reading order, so sentences split over several bubbles keep their meaning (page 5: き / きれーだから)
+- [ ] Clean up reading noise before translating: stray quotes and brackets, and wavy lines read as `...!!...???`
+
+## 3. Finding text
+
+- [ ] Tell background signs from sound effects. 中央口 (page 4) and 東口 (page 5) were erased, which also damaged the ear next to the sign on page 4. Gemini recognised 中央口 as a sign when it saw the page
+- [ ] Find faint, outlined and split sound effects (missed: にぱっ on page 3, the ズ of ズイ on page 6)
+- [ ] Find small text outside bubbles (missed: し…… and the line at the bottom of page 7)
+- [ ] Split joined bubbles automatically (currently a manual tool)
+
+## 4. Cleaning
+
+- [ ] **Train the letter-finding model** on Kaggle or Colab ([instructions](Backend/letter_segmentation/README.md)), for lettering over busy artwork
+  - [x] Rehearse the whole notebook on stand-in pages, and let it fetch the code, pages and fonts by itself
+  - [ ] Ask for access to [Manga109-s](https://huggingface.co/datasets/hal-utokyo/Manga109-s) on Hugging Face (the 2026 release; masks do not fit older ones)
+  - [ ] Run the notebook
+  - [ ] Bring back `letter_segmentation.onnx` and `report.json`
+  - [ ] Compare with the current rules, and use the model only if it does better
+- [ ] Keep drawn caption boxes when clearing their text (the box around ずっと裏にいた on page 7 was lost)
+
+## 5. Lettering
+
+- [ ] Better automatic text sizing. Nearly every dialogue size in the chapter was set by hand
+- [ ] Keep text inside the bubble's real shape, not its bounding box ("BECAUSE" touches both sides on page 4)
+- [ ] Break long words sensibly ("BECAU-SE" and "PRETT-Y" on page 5)
+- [ ] Warn when text is too small to read (some was 6 px) and suggest larger scans
+- [ ] Warn about text overflow and missing translations before exporting ([ideas](docs/qc-tab-ideas.md))
+
+## 6. Later
+
+- [ ] **Other translation providers** besides Gemini, such as OpenAI, Claude or DeepL, each with its own key and models in Settings
+- [ ] Encrypt saved API keys with the system's own key store (they are plain text in the user's settings folder today)
+- [ ] Monthly spending limit in Settings, which stops requests when it is reached
+- [ ] Translate a whole chapter with one press
+- [ ] Show Gemini's corrected Japanese when it disagrees with the text that was read
+- [ ] Trial a free AI redraw of sound effects: a Kaggle or Colab notebook with FLUX.2 klein 4B on about 10 of them. Continue only if most look better and at least 7 of 10 are spelled right
+- [ ] Paid image models for redrawing sound effects, as an option in Settings: off by default, showing the price and what is sent
+- [ ] Train on webtoons and coloured manga
+
+## 7. Fix in this chapter
+
+Can be done by hand now, or used to test section 2.
+
+- [ ] Page 1: （汗） "..." → "(SWEAT)"
+- [ ] Page 1: 姉ちゃんいたし "were just us" → "my sister was there"
+- [ ] Page 3: にぱっ "BOING!" → "GRIN" or "BEAM"
+- [ ] Page 3: ぱあっ "GASP" → "BEAM"
+- [ ] Page 3: ふい "GASP" → "TURN"
+- [ ] Page 3: ほ… "HUFF" → "PHEW"
+- [ ] Page 4: ギクッ "FINE, WHATEVER." → "GULP"
+- [ ] Page 4: エッ "TAP" → "HUH?!"
+- [ ] Page 4: じっ "SHING" → "STARE"
+- [ ] Page 4: ズイ "ZOOM" → "LEAN"
+- [ ] Page 4: かわいい "...is so cute~!" → "SO CUTE!!!"
+- [ ] Page 4: remove the stray quote before "ARE YOU REALLY NERVOUS?!"
+- [ ] Page 5: こんなことあったっけ → "Has this ever happened before?"
+- [ ] Page 5: き／きれーだから → "B-" / "because you're pretty"
+- [ ] Page 6: ズイ "GAI" → "LEAN", and clear the leftover ズ
+- [ ] Page 6: じわ… "WELL..." → a word for a feeling welling up
+- [ ] Page 7: 間食してきたの!? → "Did you snack before coming?!"
+- [ ] Page 7: ずっと裏にいた "Man, it's cold." → "Was behind them the whole time"
+- [ ] Page 7: 幸せ "SO HAPPY~~~...!!...???" → remove the extra punctuation
+- [ ] Page 7: add English for し…… and the line at the bottom
+- [ ] Pages 4 and 5: bring back the station signs with the restore brush
+- [ ] Export the chapter again (exports made before the brush stroke fix may show strokes in the wrong order)
+
+## 8. Context-aware translation
+
+The translator should know who is speaking, to whom, and what happened before, in this chapter and earlier ones. Gemini Helium got all 19 wrong lines right when it saw the page and had room to think, so what it is given matters more than the model.
+
+Each step is useful without the ones after it:
+
+- [ ] **Story so far.** Send the last few translated lines of the previous page (about 0.01 to 0.02¢ more a page, an estimate)
+- [ ] **Series.** Let chapters belong to one manga, which holds what they share: glossary, characters and story notes. Each chapter is on its own today
+- [ ] **Character list.** Name, picture, pronouns, way of speaking and what they call each other. Written by the user first, then filled in by the steps below. Fixes "Akkun" and "Ak-kun"
+- [ ] **Recognise characters.** Find faces and bodies, group the same person across pages and chapters, and let the user name, merge and split the groups. Suggest names that are spoken in the dialogue
+- [ ] **Who says what.** Link each bubble to a character, using its tail, the panel and who is nearby. Show the link on the page so a wrong one can be corrected, and mark unsure ones: a wrong speaker is worse than none
+- [ ] **Remember earlier chapters.** Keep a short summary of each finished chapter, and send only the parts about the characters on the page
+- [ ] Compare each step on the same chapter with it on and off, for both quality and cost
+
+Keeping it cheap: characters and speakers are worked out on the user's computer, so they use no tokens. Only a few short lines are sent, never whole chapters.
+
+Possible starting points, checked on 25 December 2026:
+
+- [Magi v2 and v3](https://huggingface.co/ragavsachdeva/magiv2) already group characters, link speakers and name them across a chapter. Free for personal, research and non-commercial use only; anything else needs the author's permission. Good for a trial, but the terms do not fit shipping it under the AGPL
+- [Manga109Dialog](https://github.com/manga109/public-annotations) has 132,692 pairs of speaker and text, under CC BY 4.0, for training our own model. The pages come separately, from Manga109-s
+
+## Done
+
+- [x] Translation settings: own Gemini key kept on this computer, key test and delete, choice of model, page image on or off with a cost warning
+- [x] Lower Gemini costs: half-price requests, nothing paid for twice, smaller requests and images, and a list of what each translation used in Settings
+- [x] Other websites can no longer send requests to the local server
+- [x] Start screen with saved workspaces
+- [x] Cleaning that erases only the letters and keeps see-through bubbles and screentone
+- [x] Auto Clear SFX finds sound effects by itself
+- [x] Zooming keeps the page and its annotations together
+- [x] English sound effects in the style of the original, with controls
+- [x] Separate pens for bubbles and for sound effects or other text
+- [x] Gemini key found when the server runs with `--reload`
+- [x] Brush strokes look the same in every tab and in the export (not committed yet)

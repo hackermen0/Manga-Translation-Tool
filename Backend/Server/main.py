@@ -1,4 +1,5 @@
 from __future__ import annotations
+import re
 import sys
 from pathlib import Path
 
@@ -6,9 +7,13 @@ backend_dir = Path(__file__).resolve().parent.parent
 sys.path.append(str(backend_dir))
 
 # pyrefly: ignore [missing-import]
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 # pyrefly: ignore [missing-import]
 from fastapi.middleware.cors import CORSMiddleware
+# pyrefly: ignore [missing-import]
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
+# pyrefly: ignore [missing-import]
+from fastapi.responses import JSONResponse
 # pyrefly: ignore [missing-import]
 from fastapi.staticfiles import StaticFiles
 
@@ -19,13 +24,27 @@ from routers.detection import router as detection_router
 from routers.inpainting import router as inpainting_router
 from routers.text import router as text_router
 from routers.sfx import router as sfx_router
+from routers.settings import router as settings_router
 
 app = FastAPI(title="Bubblewright API")
 
+# The editor on this computer, in a browser or in the desktop app (see main.js).
+LOCAL_ORIGIN = r"https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?|app://manga"
+
+
+@app.middleware("http")
+async def refuse_other_websites(request: Request, call_next):
+    """Any site open in the browser can send requests here, and could spend the user's API key."""
+    origin = request.headers.get("origin")
+    if origin and not re.fullmatch(LOCAL_ORIGIN, origin):
+        return JSONResponse({"detail": "Only the editor on this computer may do this."}, 403)
+    return await call_next(request)
+
+
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origin_regex=LOCAL_ORIGIN,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -61,6 +80,7 @@ app.include_router(detection_router)
 app.include_router(inpainting_router)
 app.include_router(sfx_router)
 app.include_router(text_router)
+app.include_router(settings_router)
 
 if __name__ == "__main__":
     # pyrefly: ignore [missing-import]

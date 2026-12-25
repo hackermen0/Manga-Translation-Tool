@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { editorState, historyManager } from '$lib';
 	import { DEFAULT_TYPESET_STYLE } from '$lib/stores/Editor.svelte';
-	import { autoFitFontSize } from '$lib/export/textLayout';
+	import { autoFitFontSize, toFontText } from '$lib/export/textLayout';
 	import { renderSfx } from '$lib/sfx/renderSfx';
 	import type { TypesetStyle, MangaBubble } from '$lib/stores/Editor.svelte';
 	let { intrinsicWidth, intrinsicHeight, interactive = true } = $props<{
@@ -397,7 +397,7 @@
 								padding: {padding}px;
 								box-sizing: border-box;
 								border: {editorState.activeTypesettingTool === 'drag' 
-									? (isSelected ? '1.5px dashed #6366f1' : '1px dashed rgba(156, 163, 175, 0.5)') 
+									? (isSelected ? '1px dashed #6366f1' : '1px dashed rgba(156, 163, 175, 0.5)') 
 									: '1px dashed transparent'};
 								border-radius: 4px;
 								background-color: {isSelected && editorState.activeTypesettingTool === 'drag' ? 'rgba(99, 102, 241, 0.04)' : 'transparent'};
@@ -412,30 +412,42 @@
 								if (interactive) hoveredBubbleId = null;
 							}}
 						>
-							<div
-								class="typeset-text"
-								style="
-									font-family: '{style.fontFamily}', 'Comic Neue', 'Comic Sans MS', sans-serif;
-									font-size: {computedFontSize}px;
-									font-weight: {style.fontWeight};
-									font-style: {style.fontStyle ?? 'normal'};
-									writing-mode: {style.writingMode === 'vertical' ? 'vertical-rl' : 'horizontal-tb'};
-									text-orientation: {style.writingMode === 'vertical' ? 'upright' : 'mixed'};
-									color: {style.fontColor};
-									text-align: {style.textAlign};
-									line-height: {style.lineHeight};
-									letter-spacing: {style.letterSpacing}px;
-									word-break: break-word;
-									overflow-wrap: break-word;
-									white-space: pre-wrap;
-									user-select: none;
-									width: 100%;
-									text-transform: uppercase;
-									-webkit-text-stroke: {style.outline ? `${style.outlineWidth ?? 2}px ${style.outlineColor ?? '#ffffff'}` : 'none'};
-									paint-order: stroke fill;
-								"
-							>
-								{bubble.en_text}
+							{#snippet lettering(extraStyle: string)}
+								<div
+									class="typeset-text"
+									style="
+										font-family: '{style.fontFamily}', 'Comic Neue', 'Comic Sans MS', sans-serif;
+										font-size: {computedFontSize}px;
+										font-weight: {style.fontWeight};
+										font-style: {style.fontStyle ?? 'normal'};
+										writing-mode: {style.writingMode === 'vertical' ? 'vertical-rl' : 'horizontal-tb'};
+										text-orientation: {style.writingMode === 'vertical' ? 'upright' : 'mixed'};
+										color: {style.fontColor};
+										text-align: {style.textAlign};
+										line-height: {style.lineHeight};
+										letter-spacing: {style.letterSpacing}px;
+										word-break: break-word;
+										overflow-wrap: break-word;
+										white-space: pre-wrap;
+										user-select: none;
+										width: 100%;
+										text-transform: uppercase;
+										{extraStyle}
+									"
+								>
+									{toFontText(bubble.en_text, style.fontFamily)}
+								</div>
+							{/snippet}
+							<!-- The border is a layer of its own, so it never covers a neighbouring line. -->
+							<div style="position: relative; width: 100%;">
+								{#if style.outline}
+									<div aria-hidden="true" style="position: absolute; inset: 0;">
+										{@render lettering(
+											`-webkit-text-stroke: ${style.outlineWidth ?? 2}px ${style.outlineColor ?? '#ffffff'};`
+										)}
+									</div>
+								{/if}
+								{@render lettering('position: relative;')}
 							</div>
 						</div>
 					</foreignObject>
