@@ -952,9 +952,7 @@
 								for (const b of editorState.activePage.bubbles) {
 									// Bubbles and sound effects don't take each other's style.
 									if (!currentStyle.sfx !== !b.typeset?.sfx) continue;
-									b.typeset = currentStyle.sfx
-										? withLookOf(b.typeset!, currentStyle)
-										: { ...currentStyle };
+									b.typeset = withLookOf(b.typeset, currentStyle);
 								}
 								editorState.saveTypesetting();
 							}

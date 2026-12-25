@@ -69,12 +69,15 @@ export function matchedTypeset(
 	return { ...typeset, sfx: measured.style, fontFamily: pickSfxFont(measured.style) };
 }
 
-/** One sound effect's look on another, which keeps its own place and shape. */
-export function withLookOf(typeset: TypesetStyle, source: TypesetStyle): TypesetStyle {
-	const { fill, tone, dotPitch, outline, edge, roughness } = source.sfx!;
+/** One text's look on another, which stays where it is. Sound effects also keep their shape. */
+export function withLookOf(typeset: TypesetStyle | undefined, source: TypesetStyle): TypesetStyle {
+	if (!source.sfx || !typeset?.sfx) {
+		return { ...source, offsetX: typeset?.offsetX ?? 0, offsetY: typeset?.offsetY ?? 0 };
+	}
+	const { fill, tone, dotPitch, outline, edge, roughness } = source.sfx;
 	return {
 		...typeset,
 		fontFamily: source.fontFamily,
-		sfx: { ...typeset.sfx!, fill, tone, dotPitch, outline, edge, roughness }
+		sfx: { ...typeset.sfx, fill, tone, dotPitch, outline, edge, roughness }
 	};
 }

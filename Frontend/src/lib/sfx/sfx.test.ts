@@ -199,6 +199,14 @@ describe('choosing a style', () => {
 		expect(copied).toMatchObject({ offsetX: 5, fontFamily: 'X', sfx: { edge: 7, tilt: 9 } });
 		expect(copied.sfx!.spine).toEqual(STYLE.spine);
 	});
+
+	it('leaves other texts where they are when they take the style of a moved one', () => {
+		const moved = { ...DEFAULT_TYPESET_STYLE, fontFamily: 'X', fontSize: 30, offsetX: 49, offsetY: 2 };
+		const own = { ...DEFAULT_TYPESET_STYLE, offsetX: -5, offsetY: 3 };
+		expect(withLookOf(own, moved)).toEqual({ ...moved, offsetX: -5, offsetY: 3 });
+		expect(withLookOf(undefined, moved)).toEqual({ ...moved, offsetX: 0, offsetY: 0 });
+		expect(withLookOf(moved, moved)).toEqual(moved);
+	});
 });
 
 /** A 20 px wide bar in the middle of a 60 px square. */
