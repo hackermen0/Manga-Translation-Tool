@@ -67,6 +67,17 @@ def test_a_small_last_letter_counts_but_a_speck_beside_the_word_does_not():
     assert word["vertical"] and word["spine"][-1]["y"] > 215
 
 
+def test_specks_beside_thick_letters_do_not_matter():
+    page = np.full((400, 400, 3), 255, np.uint8)
+    cv2.line(page, (120, 100), (280, 100), (0, 0, 0), 44)
+    cv2.line(page, (200, 100), (200, 300), (0, 0, 0), 44)
+    region = polygon_region([(60, 40), (340, 40), (340, 360), (60, 360)], page.shape, True).mask
+    alone = measure(page, region)
+    cv2.circle(page, (236, 180), 3, (0, 0, 0), -1)
+    beside = measure(page, region)
+    assert beside["confident"] and beside["roughness"] == alone["roughness"]
+
+
 def test_lines_of_text_are_captions():
     page = np.full((400, 300, 3), 255, np.uint8)
     for column in (110, 150, 190):

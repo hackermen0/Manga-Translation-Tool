@@ -183,6 +183,15 @@ describe('choosing a style', () => {
 		expect(matchedTypeset(bubble, measured('caption'), true).sfx).toEqual(STYLE);
 	});
 
+	it('leaves a sentence alone unless it is asked for or lettered already', () => {
+		const typeset = { ...DEFAULT_TYPESET_STYLE, fontColor: '#ffffff' };
+		const sentence = { ...bubble, en_text: 'What is the right distance to keep?', typeset };
+		expect(matchedTypeset(sentence, measured('sfx'), false)).toEqual(typeset);
+		expect(matchedTypeset(sentence, measured('sfx'), true).sfx).toEqual(STYLE);
+		const lettered = { ...sentence, typeset: { ...typeset, sfx: { ...STYLE, edge: 9 } } };
+		expect(matchedTypeset(lettered, measured('sfx'), false).sfx).toEqual(STYLE);
+	});
+
 	it('copies the look without the place or shape', () => {
 		const own = { ...DEFAULT_TYPESET_STYLE, offsetX: 5, sfx: { ...STYLE, tilt: 9 } };
 		const source = { ...DEFAULT_TYPESET_STYLE, fontFamily: 'X', sfx: { ...STYLE, edge: 7, spine: [] } };

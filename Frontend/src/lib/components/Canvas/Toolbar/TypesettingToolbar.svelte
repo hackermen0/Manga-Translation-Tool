@@ -156,7 +156,7 @@
 			<button 
 				onclick={() => editorState.setTypesettingTool('edit')}
 				class="p-2 rounded-lg transition-colors {editorState.activeTypesettingTool === 'edit' ? 'bg-accent/15 text-accent-ink' : 'text-muted hover:bg-well hover:text-strong'}"
-				title="Edit Bubble Outline"
+				title="Edit Bubble Outline (double-click the outline to add a point, right-click a point to delete it)"
 			>
 				<Pencil class="w-5 h-5" />
 			</button>

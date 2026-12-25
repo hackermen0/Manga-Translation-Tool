@@ -209,12 +209,13 @@ def _roughness(shape: np.ndarray, stroke: float) -> float:
     """How far the letters' edges wander from a smoothed version of themselves."""
     outline, _ = cv2.findContours(shape.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
     strays, weights = [], []
+    sigma = max(3.0, 0.35 * stroke)
+    pad = int(3 * sigma)
     for contour in outline:
         points = contour[:, 0].astype(np.float32)
-        if len(points) < 40:
+        # Specks have no edge to speak of, least of all beside thick letters.
+        if len(points) < max(40, pad):
             continue
-        sigma = max(3.0, 0.35 * stroke)
-        pad = int(3 * sigma)
         ring = np.concatenate([points[-pad:], points, points[:pad]])
         smooth = cv2.GaussianBlur(ring, (1, 2 * pad + 1), sigma, sigmaY=sigma)[pad:-pad]
         strays.append(float(np.hypot(*(points - smooth).T).mean()))

@@ -27,6 +27,7 @@ import {
     apiSaveTypesetting,
     apiMeasureSfx
 } from './EditorApi';
+import { addPoint, removePoint } from '$lib/export/outline';
 import { matchedTypeset } from '$lib/sfx/style';
 
 class EditorState {
@@ -479,6 +480,25 @@ class EditorState {
         } finally {
             this.isMatchingSfx = false;
         }
+    }
+
+    /** Takes a point out of a bubble's outline, unless it needs them all. */
+    deletePoint(bubble: MangaBubble, index: number) {
+        this.changeOutline(bubble, () => removePoint(bubble, index));
+    }
+
+    /** Adds a point to a bubble's outline, if it passes within `reach` of this place. */
+    addPoint(bubble: MangaBubble, at: Point, reach: number) {
+        this.changeOutline(bubble, () => addPoint(bubble, at, reach));
+    }
+
+    private changeOutline(bubble: MangaBubble, change: () => boolean) {
+        if (!this.activePageId) return;
+        const before = historyManager.captureSnapshot(this.activePageId);
+        if (!before || !change()) return;
+        historyManager.recordSnapshotChange(this.activePageId, before);
+        this.saveBubbles();
+        if (bubble.typeset) this.saveTypesetting();
     }
 
     /** Says whether a region is a sound effect; if not, it goes back to plain text. */

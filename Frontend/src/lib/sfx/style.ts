@@ -15,6 +15,9 @@ export interface MeasuredSfx {
 	style: SfxStyle;
 }
 
+/** A sound has fewer words than this; more are a sentence set over the artwork. */
+const SENTENCE = 6;
+
 export type SfxFill = 'black' | 'dots' | 'grey' | 'white';
 
 /** Fonts for sound effects, by the thickness of their strokes. */
@@ -49,7 +52,8 @@ export function withFill(style: SfxStyle, fill: SfxFill): Partial<SfxStyle> {
 
 /**
  * The typesetting that matches a measured sound effect. Captions get plain text
- * with a white border, unless the user asked for this one in particular.
+ * with a white border, and sentences stay as they are, unless the user asked for this
+ * one in particular.
  */
 export function matchedTypeset(
 	bubble: MangaBubble,
@@ -60,6 +64,8 @@ export function matchedTypeset(
 	if (measured.kind === 'caption' && !asked) {
 		return { ...typeset, sfx: null, outline: true, outlineColor: '#ffffff' };
 	}
+	const words = bubble.en_text.trim().split(/\s+/).length;
+	if (words >= SENTENCE && !typeset.sfx && !asked) return typeset;
 	return { ...typeset, sfx: measured.style, fontFamily: pickSfxFont(measured.style) };
 }
 

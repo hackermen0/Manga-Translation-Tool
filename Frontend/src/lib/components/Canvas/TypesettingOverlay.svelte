@@ -144,6 +144,14 @@
 		editorState.activeBubbleId = bubbleId;
 	}
 
+	/** Adds a point where the outline of the selected bubble was double-clicked. */
+	function addPointAt(e: MouseEvent) {
+		const bubble = editorState.activePage?.bubbles.find((b) => b.id === editorState.activeBubbleId);
+		if (!bubble) return;
+		const pixel = intrinsicWidth / svgElement.getBoundingClientRect().width;
+		editorState.addPoint(bubble, getIntrinsicCoordinates(e.clientX, e.clientY), 10 * pixel);
+	}
+
 	function handleVertexPointerDown(e: PointerEvent, bubbleId: number, pointIndex: number) {
 		if (editorState.activeTypesettingTool !== 'edit') return;
 		e.stopPropagation();
@@ -279,6 +287,9 @@
 	class="typesetting-overlay-svg {interactive ? 'pointer-events-auto' : 'pointer-events-none'} absolute top-0 left-0 z-50 h-full w-full"
 	style={interactive && editorState.activeTypesettingTool === 'text' ? 'cursor: crosshair;' : ''}
 	onpointerdown={handleSvgPointerDown}
+	ondblclickcapture={(e) => {
+		if (interactive && editorState.activeTypesettingTool === 'edit') addPointAt(e);
+	}}
 >
 	{#if isDrawing}
 		{@const px = Math.min(drawStartX, drawCurrentX)}
@@ -404,6 +415,9 @@
 							class="cursor-crosshair transition-transform hover:scale-150"
 							style="transform-origin: {point.x}px {point.y}px;"
 							onpointerdown={(e) => handleVertexPointerDown(e, bubble.id, i)}
+							oncontextmenu={() => {
+								if (activePointIndex === null) editorState.deletePoint(bubble, i);
+							}}
 						></circle>
 					{/each}
 				{/if}

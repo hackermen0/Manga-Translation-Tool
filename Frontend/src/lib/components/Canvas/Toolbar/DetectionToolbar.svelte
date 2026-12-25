@@ -9,7 +9,7 @@
         <button 
             onclick={() => editorState.setDetectionTool('edit')}
             class="p-2 rounded-lg transition-colors {editorState.activeDetectionTool === 'edit' ? 'bg-accent/15 text-accent-ink' : 'text-muted hover:bg-well'}"
-            title="Edit Points"
+            title="Edit Points (double-click the outline to add a point, right-click a point to delete it)"
         >
             <MousePointer2 class="w-5 h-5" />
         </button>

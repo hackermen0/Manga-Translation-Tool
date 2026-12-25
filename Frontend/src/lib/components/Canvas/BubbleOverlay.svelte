@@ -48,14 +48,28 @@
 		draftPoints = [...draftPoints, coords];
 	}
 
+	/** Adds a point where the outline of the selected bubble was double-clicked. */
+	function addPointAt(e: MouseEvent) {
+		const bubble = editorState.activePage?.bubbles.find((b) => b.id === editorState.activeBubbleId);
+		if (!bubble) return;
+		const pixel = intrinsicWidth / svgElement.getBoundingClientRect().width;
+		editorState.addPoint(bubble, getIntrinsicCoordinates(e.clientX, e.clientY), 10 * pixel);
+	}
+
 	function handleSvgDoubleClick(e: MouseEvent) {
-		if (!isDrawing || draftPoints.length < 3) return;
+		if (editorState.activeSession === 'detection' && editorState.activeDetectionTool === 'edit') {
+			addPointAt(e);
+			return;
+		}
+		// Both clicks of the double click have put a point here; one is enough.
+		const points = draftPoints.slice(0, -1);
+		if (!isDrawing || points.length < 3) return;
 
 		historyManager.recordState(editorState.activePageId!);
 		const newId = Math.max(0, ...editorState.activePage!.bubbles.map((b) => b.id)) + 1;
 		editorState.activePage!.bubbles.push({
 			id: newId,
-			points: [...draftPoints],
+			points,
 			ja_text: '',
 			en_text: '',
 			is_sfx: drawsSfx
@@ -192,7 +206,7 @@
 			stroke-width={intrinsicWidth * 0.0025}
 			stroke-dasharray="4"
 		></polyline>
-		{#each draftPoints as point}
+		{#each draftPoints as point, i}
 			<circle
 				cx={point.x}
 				cy={point.y}
@@ -200,6 +214,7 @@
 				fill="white"
 				stroke={drawsSfx ? '#3b82f6' : '#22c55e'}
 				stroke-width="2"
+				oncontextmenu={() => (draftPoints = draftPoints.filter((_, other) => other !== i))}
 			></circle>
 		{/each}
 	{/if}
@@ -271,6 +286,9 @@
 						class="cursor-crosshair transition-transform hover:scale-150"
 						style="transform-origin: {point.x}px {point.y}px;"
 						onpointerdown={(e) => handleVertexPointerDown(e, bubble.id, i)}
+						oncontextmenu={() => {
+							if (activePointIndex === null) editorState.deletePoint(bubble, i);
+						}}
 					></circle>
 					{/each}
 				{/if}

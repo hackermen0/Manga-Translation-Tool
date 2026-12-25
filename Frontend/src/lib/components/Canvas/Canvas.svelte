@@ -23,6 +23,7 @@
 	let containerHeight = $state(0);
 	let pageElement: HTMLDivElement | undefined = $state();
 	let isPanning = false;
+	let panned = 0; // px since the button went down
 	let wheelPoint: { x: number; y: number } | null = null;
 
 	$effect(() => {
@@ -113,6 +114,7 @@
 	function handlePointerDown(e: PointerEvent) {
 		if (e.button === 2 || e.button === 1) {
 			isPanning = true;
+			panned = 0;
 			e.stopPropagation();
 		}
 	}
@@ -124,6 +126,7 @@
 
 	function handleMouseMove(e: MouseEvent) {
 		if (!isPanning || !scrollContainer) return;
+		panned += Math.abs(e.movementX) + Math.abs(e.movementY);
 		scrollContainer.scrollLeft -= e.movementX;
 		scrollContainer.scrollTop -= e.movementY;
 	}
@@ -170,9 +173,11 @@
 		});
 	});
 
+	// Caught first as well: a right click may mean something to an overlay, but the end of
+	// dragging the page doesn't.
 	function handleContextMenu(e: MouseEvent) {
 		e.preventDefault();
-		return false;
+		if (panned > 4) e.stopPropagation();
 	}
 
 	async function exportCompositedPage() {
@@ -227,7 +232,7 @@
 			class="relative flex h-full w-full flex-1 cursor-grab overflow-auto active:cursor-grabbing"
 			onpointerdowncapture={handlePointerDown}
 			onmousedown={handleMouseDown}
-			oncontextmenu={handleContextMenu}
+			oncontextmenucapture={handleContextMenu}
 			onwheel={handleMouseWheel}
 		>
 			<div
