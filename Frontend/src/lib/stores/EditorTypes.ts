@@ -30,6 +30,8 @@ export interface SfxStyle {
     spine: SfxSpinePoint[];
     arrange?: 'auto' | 'stacked' | 'rotated' | 'across';
     scale?: number;
+    /** Extra room between letters, as a share of their height. */
+    spacing?: number;
     /** Extra degrees the whole word is turned by, clockwise. */
     turn?: number;
     /** Bend of the word, from -1 to 1; above 0 the ends of a level word drop. */
@@ -52,6 +54,8 @@ export interface TypesetStyle {
     outline?: boolean;
     outlineColor?: string;
     outlineWidth?: number;
+    /** Whether text over the artwork may be wider than its region; unset, if it is sized automatically. */
+    spread?: boolean | null;
     /** Set for sound effects lettered in the style of the original. */
     sfx?: SfxStyle | null;
 }

@@ -19,7 +19,8 @@ const STYLE: SfxStyle = {
 		{ x: 20, y: 200, size: 40 }
 	]
 };
-const word = (text: string): Letter[] => [...text].map((char) => ({ char, ratio: 0.8 }));
+const word = (text: string): Letter[][] =>
+	text.split('\n').map((line) => [...line].map((char) => ({ char, ratio: 0.8 })));
 
 describe('layoutSfx', () => {
 	it.each(['stacked', 'rotated'] as const)('keeps %s letters in the original area, in order', (arrange) => {
@@ -55,6 +56,61 @@ describe('layoutSfx', () => {
 		expect(layoutSfx(word('GULP'), STYLE, 7)).toEqual(layoutSfx(word('GULP'), STYLE, 7));
 		const height = (scale: number) => layoutSfx(word('GULP'), { ...STYLE, scale }, 7)[0].height;
 		expect(height(1.5)).toBeCloseTo(1.5 * height(1));
+	});
+});
+
+describe('letter spacing', () => {
+	it.each(['stacked', 'across', 'rotated'] as const)('spreads %s letters, all the same size', (arrange) => {
+		const plain = layoutSfx(word('PHEW'), { ...STYLE, arrange }, 1);
+		const wide = layoutSfx(word('PHEW'), { ...STYLE, arrange, spacing: 0.5 }, 1);
+		const step = (l: typeof plain) => Math.hypot(l[1].x - l[0].x, l[1].y - l[0].y);
+		const tallest = Math.max(...plain.map((p) => p.height));
+		expect(step(wide) - step(plain)).toBeGreaterThan(0.45 * tallest);
+		expect(wide.map((p) => [p.width, p.height])).toEqual(plain.map((p) => [p.width, p.height]));
+		const middle = (l: typeof plain) => (l[0].x + l[3].x + l[0].y + l[3].y) / 4;
+		expect(middle(wide)).toBeCloseTo(middle(plain));
+	});
+});
+
+describe('line breaks', () => {
+	const mean = (l: { x: number; y: number }[], k: 'x' | 'y') =>
+		l.reduce((sum, p) => sum + p[k], 0) / l.length;
+	const split = (arrange: SfxStyle['arrange'], extra: Partial<SfxStyle> = {}) => {
+		const placed = layoutSfx(word('GLANCE\nAWAY'), { ...STYLE, arrange, ...extra }, 1);
+		expect(placed.map((p) => p.char).join('')).toBe('GLANCEAWAY');
+		return [placed.slice(0, 6), placed.slice(6)];
+	};
+
+	it('puts the second line below, centred and with letters as large', () => {
+		const [top, bottom] = split('across');
+		const height = Math.max(...top.map((p) => p.height));
+		expect(mean(bottom, 'y') - mean(top, 'y')).toBeGreaterThan(height);
+		expect(mean(bottom, 'x')).toBeCloseTo(mean(top, 'x'));
+		expect(bottom[0].width).toBeCloseTo(top[0].width);
+	});
+
+	it('makes the letters larger than on one line', () => {
+		const one = layoutSfx(word('GLANCE AWAY'), { ...STYLE, arrange: 'across' }, 1);
+		expect(split('across')[0][0].width).toBeGreaterThan(1.5 * one[0].width);
+	});
+
+	it('puts a second stack to the right, inside the original area', () => {
+		const [left, right] = split('stacked');
+		expect(mean(right, 'x')).toBeGreaterThan(mean(left, 'x') + 10);
+		for (const p of [...left, ...right]) {
+			expect(p.x - p.width / 2).toBeGreaterThan(-3);
+			expect(p.x + p.width / 2).toBeLessThan(43);
+		}
+	});
+
+	it('bows both lines the same way', () => {
+		for (const line of split('across', { curve: 0.5 })) {
+			expect(line[0].y).toBeGreaterThan(line[Math.floor(line.length / 2)].y);
+		}
+	});
+
+	it('ignores empty lines', () => {
+		expect(layoutSfx(word('GULP\n'), STYLE, 1)).toEqual(layoutSfx(word('GULP'), STYLE, 1));
 	});
 });
 

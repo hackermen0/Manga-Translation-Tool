@@ -26,10 +26,10 @@ Scores to beat (one reviewer's judgement of that chapter):
 Most wrong meanings start as misread Japanese. The translator only gets the text, so it cannot notice.
 
 - [x] **Replace the retired Gemini model.** The app asked for `gemini-2.5-flash`, which Google has redirected to the smaller `gemini-3.5-flash-lite` since 1 December 2026. Use `gemini-helium` (has a free tier and accepts images), with the least thinking: the default took 80 seconds for one page and cost far more
-- [ ] **Let Gemini see the page along with the text**, so it can correct misread words. Tested on 25 December 2026 with Gemini Helium: of the 19 wrong lines in section 7, text only fixed 4 and text plus the page fixed all 19.
+- [ ] **Let Gemini see the page along with the text**, so it can correct misread words. Tested on 25 December 2026 with Gemini Helium: of the 19 lines that were wrong, text only fixed 4 and text plus the page fixed all 19.
   - [x] Try it on the 7 pages
   - [x] Add it to the app, off until turned on in Settings
-  - [ ] Keep names spelled the same on every page (the test gave both "Akkun" and "Ak-kun"). Part of section 8
+  - [ ] Keep names spelled the same on every page (the test gave both "Akkun" and "Ak-kun"). Part of section 7
 - [x] **Check the cheaper requests on a whole chapter.** Compared on 25 December 2026, one run each, 57 lines judged by one reviewer against the art:
 
   | Version | Right | Weak | Wrong | Cost of 7 pages |
@@ -64,9 +64,9 @@ Most wrong meanings start as misread Japanese. The translator only gets the text
 
 ## 5. Lettering
 
-- [ ] Better automatic text sizing. Nearly every dialogue size in the chapter was set by hand
-- [ ] Keep text inside the bubble's real shape, not its bounding box ("BECAUSE" touches both sides on page 4)
-- [ ] Break long words sensibly ("BECAU-SE" and "PRETT-Y" on page 5)
+- [x] Better automatic text sizing: one normal size for the page, smaller only where the text doesn't fit. On the 7 finished pages it is 1.6 px from the sizes set by hand on average, and was 4.2
+- [x] Keep text inside the bubble's real shape, not its bounding box ("BECAUSE" touches both sides on page 4)
+- [x] Break long words between syllables, and only when that makes the text much larger ("BECAU-SE" and "PRETT-Y" on page 5)
 - [ ] Warn when text is too small to read (some was 6 px) and suggest larger scans
 - [ ] Warn about text overflow and missing translations before exporting ([ideas](docs/qc-tab-ideas.md))
 
@@ -81,34 +81,7 @@ Most wrong meanings start as misread Japanese. The translator only gets the text
 - [ ] Paid image models for redrawing sound effects, as an option in Settings: off by default, showing the price and what is sent
 - [ ] Train on webtoons and coloured manga
 
-## 7. Fix in this chapter
-
-Can be done by hand now, or used to test section 2.
-
-- [ ] Page 1: （汗） "..." → "(SWEAT)"
-- [ ] Page 1: 姉ちゃんいたし "were just us" → "my sister was there"
-- [ ] Page 3: にぱっ "BOING!" → "GRIN" or "BEAM"
-- [ ] Page 3: ぱあっ "GASP" → "BEAM"
-- [ ] Page 3: ふい "GASP" → "TURN"
-- [ ] Page 3: ほ… "HUFF" → "PHEW"
-- [ ] Page 4: ギクッ "FINE, WHATEVER." → "GULP"
-- [ ] Page 4: エッ "TAP" → "HUH?!"
-- [ ] Page 4: じっ "SHING" → "STARE"
-- [ ] Page 4: ズイ "ZOOM" → "LEAN"
-- [ ] Page 4: かわいい "...is so cute~!" → "SO CUTE!!!"
-- [ ] Page 4: remove the stray quote before "ARE YOU REALLY NERVOUS?!"
-- [ ] Page 5: こんなことあったっけ → "Has this ever happened before?"
-- [ ] Page 5: き／きれーだから → "B-" / "because you're pretty"
-- [ ] Page 6: ズイ "GAI" → "LEAN", and clear the leftover ズ
-- [ ] Page 6: じわ… "WELL..." → a word for a feeling welling up
-- [ ] Page 7: 間食してきたの!? → "Did you snack before coming?!"
-- [ ] Page 7: ずっと裏にいた "Man, it's cold." → "Was behind them the whole time"
-- [ ] Page 7: 幸せ "SO HAPPY~~~...!!...???" → remove the extra punctuation
-- [ ] Page 7: add English for し…… and the line at the bottom
-- [ ] Pages 4 and 5: bring back the station signs with the restore brush
-- [ ] Export the chapter again (exports made before the brush stroke fix may show strokes in the wrong order)
-
-## 8. Context-aware translation
+## 7. Context-aware translation
 
 The translator should know who is speaking, to whom, and what happened before, in this chapter and earlier ones. Gemini Helium got all 19 wrong lines right when it saw the page and had room to think, so what it is given matters more than the model.
 
@@ -130,7 +103,7 @@ Possible starting points, checked on 25 December 2026:
 - [Manga109Dialog](https://github.com/manga109/public-annotations) has 132,692 pairs of speaker and text, under CC BY 4.0, for training our own model. The pages come separately, from Manga109-s
 - Plan: train our own on Manga109-s. Its annotations mark faces and bodies with the name of each character, which covers recognising them, and Manga109Dialog covers who says what
 
-## 9. Publish the models on Hugging Face
+## 8. Publish the models on Hugging Face
 
 Under a Bubblewright organisation, so people who find the models find the app too.
 
@@ -150,11 +123,29 @@ Under a Bubblewright organisation, so people who find the models find the app to
 - [ ] A free online demo (Hugging Face Space) where people can try a page in the browser
 - [ ] Let `download_models.py` fetch from there, keeping the checksums
 
+## 9. Reach more people
+
+From comparing Bubblewright with other tools on 25 December 2026. Feature lists only; nobody has judged finished pages side by side yet.
+
+- [ ] **Translate into more languages.** Gemini already knows them, so the prompt is the small part
+  - [ ] A language for each project, passed to the prompt, with sound effect examples that fit it
+  - [ ] Keep saved translations separate for each language
+  - [ ] Offer only fonts that have the letters. Of our 24 font files, 5 or 6 cover French, Spanish, Portuguese, German and Italian, all cover Indonesian, and none cover Polish, Turkish, Vietnamese or Russian
+  - [ ] Replace "English" in the app's labels
+- [ ] **Windows installer**, so nobody needs Python, Node or a terminal. On hold; a first draft exists, never run: `desktop/`, `Backend/Server/desktop.py` and `Backend/desktop_setup.py`. A small installer fetches Python, the packages and the models on first start (the packages are pinned in `desktop/requirements.lock`)
+  - [ ] Still missing: the setup screen (`desktop/setup.html`), an icon, the packaging settings, and a full test
+  - [ ] Ship Electron 45 (still gets security updates). Running it from source needs Node 22.12 or newer; this PC has 20.17
+- [ ] Compare finished pages with Koharu and one other tool: 5 *Pepper&Carrot* pages, no fixes by hand, judged without knowing which tool made which
+- [ ] Photoshop (PSD) export
+- [ ] Translate with a model on the user's own computer, without an API key
+- [ ] Read Korean and Chinese comics (MangaOCR only reads Japanese)
+
 ## Done
 
 - [x] Translation settings: own Gemini key kept on this computer, key test and delete, choice of model, page image on or off with a cost warning
 - [x] Lower Gemini costs: half-price requests, nothing paid for twice, smaller requests and images, and a list of what each translation used in Settings
 - [x] Other websites can no longer send requests to the local server
+- [x] Working download links for the two detection models (the old ones pointed to a release that does not exist)
 - [x] Start screen with saved workspaces
 - [x] Cleaning that erases only the letters and keeps see-through bubbles and screentone
 - [x] Auto Clear SFX finds sound effects by itself

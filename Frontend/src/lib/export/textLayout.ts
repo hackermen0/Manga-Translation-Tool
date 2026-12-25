@@ -1,26 +1,49 @@
 /**
- * Fits and lays out translated text inside a bubble's bounding box.
- *
- * Line breaks are measured with an off-screen DOM element styled like
- * TypesettingOverlay, so exported pages wrap exactly as they do in the editor.
+ * Lays out dialogue inside a bubble's real shape. The editor and the export both
+ * draw what `layoutLettering` returns, so they always match.
  */
+import english from 'hyphen/en-us';
 import type { Point, TypesetStyle } from '$lib/stores/EditorTypes';
 
-export interface TextLayoutLine {
+/** A run of text and where it starts: left edge and baseline, in page pixels. */
+export interface LetteringPiece {
 	text: string;
-	y: number;
-}
-
-export interface TextLayoutChar {
-	char: string;
 	x: number;
 	y: number;
 }
 
-export interface TextLayoutResult {
-	lines: TextLayoutLine[];
-	chars: TextLayoutChar[];
+export interface Lettering {
+	fontSize: number;
+	pieces: LetteringPiece[];
+	box: { x: number; y: number; width: number; height: number };
 }
+
+/** What may follow a part of the text when a line ends there. */
+type Break = 'space' | 'hyphen' | 'syllable' | 'newline';
+interface Part {
+	text: string;
+	then: Break;
+}
+interface Line {
+	text: string;
+	length: number;
+}
+
+/** Dialogue size on a page 1000 px high, before shrinking to fit. */
+const NORMAL_SIZE = 20;
+/** Automatic lettering never gets smaller than this share of it, which is hard to read. */
+const SMALLEST = 0.45;
+/** Width to height that blocks of English look best at, where the shape leaves a choice. */
+const GOOD_ASPECT = 1.4;
+/** Shortest word that may be split between syllables. */
+const SPLIT_LETTERS = 7;
+/**
+ * Breaking after a hyphen, as in a name, and then between syllables is tried only when
+ * the text is below a share of the normal size, and must make it so much larger.
+ */
+const HYPHEN_BREAK = { below: 0.9, gain: 1.15 };
+const SYLLABLE_BREAK = { below: 0.75, gain: 1.2 };
+const SOFT_HYPHEN = '\u00AD';
 
 export function getBBox(points: Point[]) {
 	if (!points || points.length === 0) return { x: 0, y: 0, width: 0, height: 0 };
@@ -48,259 +71,327 @@ export function toFontText(text: string, fontFamily: string): string {
 	return fontFamily === 'Komika Hands' ? text.replaceAll("'", '\u2019') : text;
 }
 
-/** Largest font size at which the text fits its bubble without splitting a word. */
-export function autoFitFontSize(
-	text: string,
-	boxWidth: number,
-	boxHeight: number,
-	style: TypesetStyle
-): number {
-	if (!text.trim() || boxWidth <= 0 || boxHeight <= 0) return 12;
-	const canvas = document.createElement('canvas');
-	const ctx = canvas.getContext('2d')!;
-	const padding = Math.min(boxWidth, boxHeight) * 0.1;
-	const availW = boxWidth - padding * 2;
-	const availH = boxHeight - padding * 2;
-	if (availW <= 0 || availH <= 0) return 8;
-
-	const isVertical = style.writingMode === 'vertical';
-	// Slack for the sub-pixel rounding browsers apply when the page is zoomed.
-	const limitLength = (isVertical ? availH : availW) * 0.96;
-	const limitThickness = isVertical ? availW : availH;
-
-	// Lettering is always drawn in capitals, which are wider than the typed text.
-	const words = toFontText(text, style.fontFamily).trim().toUpperCase().split(/\s+/);
-	ctx.letterSpacing = `${style.letterSpacing ?? 0}px`;
-
-	let lo = 6;
-	let hi = Math.min(boxWidth, boxHeight);
-	let bestSize = lo;
-	for (let iter = 0; iter < 20; iter++) {
-		const mid = Math.floor((lo + hi) / 2);
-		if (mid <= lo) break;
-		const fontStr = `${style.fontStyle === 'italic' ? 'italic ' : ''}${style.fontWeight === 'bold' || style.fontWeight === 700 ? 'bold ' : ''}${mid}px "${style.fontFamily}", sans-serif`;
-		ctx.font = fontStr;
-		// Word-wrap the text
-		const lines: string[] = [];
-		let currentLine = '';
-		for (const word of words) {
-			const testLine = currentLine ? `${currentLine} ${word}` : word;
-			const metrics = ctx.measureText(testLine);
-			if (metrics.width > limitLength && currentLine) {
-				lines.push(currentLine);
-				currentLine = word;
-			} else {
-				currentLine = testLine;
-			}
-		}
-		if (currentLine) lines.push(currentLine);
-		const totalThickness = lines.length * mid * style.lineHeight;
-		if (
-			totalThickness <= limitThickness &&
-			lines.every((l) => ctx.measureText(l).width <= limitLength)
-		) {
-			bestSize = mid;
-			lo = mid;
-		} else {
-			hi = mid;
-		}
-	}
-	return bestSize;
+export function fontOf(style: TypesetStyle, size: number): string {
+	const italic = style.fontStyle === 'italic' ? 'italic ' : '';
+	return `${italic}${style.fontWeight} ${size}px "${style.fontFamily}", "Comic Neue", "Comic Sans MS", sans-serif`;
 }
 
-function escapeHtml(text: string): string {
-	return text
-		.replace(/&/g, '&amp;')
-		.replace(/</g, '&lt;')
-		.replace(/>/g, '&gt;')
-		.replace(/"/g, '&quot;')
-		.replace(/'/g, '&#039;');
+/** Usual dialogue size for a page. A spread or a long strip counts as pages of normal shape. */
+export function normalFontSize(page: { width: number; height: number }): number {
+	const height = Math.min(page.height, page.width * 1.45);
+	return Math.max(8, Math.round((height * NORMAL_SIZE) / 1000));
 }
 
-export function tokenizeText(text: string): string[] {
-	const words = text.split(/(\s+)/);
-	const tokens: string[] = [];
-	for (const word of words) {
-		if (word.trim() === '') {
-			tokens.push(word);
-		} else {
-			if (word.includes('-')) {
-				const parts = word.split('-');
-				for (let i = 0; i < parts.length; i++) {
-					const isLast = i === parts.length - 1;
-					tokens.push(parts[i] + (isLast ? '' : '-'));
-				}
-			} else {
-				tokens.push(word);
-			}
+/** The pieces text may be broken into: whole words, or also after hyphens, or between syllables too. */
+export function splitText(text: string, at: 'words' | 'hyphens' | 'syllables'): Part[] {
+	const parts: Part[] = [];
+	for (const paragraph of text.split('\n')) {
+		for (const word of paragraph.split(/\s+/).filter(Boolean)) {
+			// After the last of a row of hyphens, but not before any closing punctuation.
+			const pieces = at === 'words' ? [word] : word.split(/(?<=[^-]-+)(?=[\p{L}\d])/u);
+			pieces.forEach((piece, i) => {
+				const last = i === pieces.length - 1 ? 'space' : 'hyphen';
+				if (at !== 'syllables') return parts.push({ text: piece, then: last });
+				// Long rows of marks, like "~~~...!!", may be cut after three of a kind.
+				piece.split(/(?<=(?:~~~|\.\.\.|!!!|\?\?\?))(?=[~.!?]{3})/).forEach((run, r, runs) => {
+					hyphenate(run).forEach((text, j, cuts) =>
+						parts.push({
+							text,
+							then: j < cuts.length - 1 ? 'syllable' : r < runs.length - 1 ? 'hyphen' : last
+						})
+					);
+				});
+			});
 		}
-	}
-	return tokens;
-}
-
-/** The parts of a word on each line, as the browser broke it, with their top edges. */
-function splitWhereWrapped(span: HTMLElement): { text: string; top: number }[] {
-	const text = span.textContent || '';
-	const whole = [{ text, top: span.getBoundingClientRect().top }];
-	const node = span.firstChild;
-	if (!node || !text.trim() || span.getClientRects().length < 2) return whole;
-
-	const parts: { text: string; top: number }[] = [];
-	const range = document.createRange();
-	let start = 0;
-	for (const char of text) {
-		range.setStart(node, start);
-		range.setEnd(node, (start += char.length));
-		const { top } = range.getBoundingClientRect();
-		const last = parts.at(-1);
-		if (last && Math.abs(last.top - top) < 1) last.text += char;
-		else parts.push({ text: char, top });
+		if (parts.length) parts[parts.length - 1].then = 'newline';
 	}
 	return parts;
 }
 
-export function getTextLayout(
-	text: string,
-	boxWidth: number,
-	boxHeight: number,
-	style: TypesetStyle,
-	computedFontSize: number
-): TextLayoutResult {
-	const padding = Math.min(boxWidth, boxHeight) * 0.1;
+function hyphenate(word: string): string[] {
+	if ((word.match(/\p{L}/gu)?.length ?? 0) < SPLIT_LETTERS) return [word];
+	// The patterns are for lower case; the cuts are then made in the text as typed.
+	const marked = english
+		.hyphenateSync(word.toLowerCase(), { hyphenChar: SOFT_HYPHEN })
+		.split(SOFT_HYPHEN);
+	if (marked.join('').length !== word.length) return [word];
+	const pieces: string[] = [];
+	let at = 0;
+	for (const piece of marked) {
+		pieces.push(word.slice(at, (at += piece.length)));
+	}
+	// At least two letters before a cut and three after it.
+	const letters = (text: string) => text.match(/\p{L}/gu)?.length ?? 0;
+	while (pieces.length > 1 && letters(pieces[0]) < 2) pieces.splice(0, 2, pieces[0] + pieces[1]);
+	while (pieces.length > 1 && letters(pieces.at(-1)!) < 3) {
+		pieces.splice(-2, 2, pieces.at(-2)! + pieces.at(-1)!);
+	}
+	return pieces;
+}
 
-	const container = document.createElement('div');
-	container.style.position = 'absolute';
-	container.style.visibility = 'hidden';
-	container.style.left = '-9999px';
-	container.style.top = '-9999px';
-	container.style.width = `${boxWidth}px`;
-	container.style.height = `${boxHeight}px`;
-	container.style.padding = `${padding}px`;
-	container.style.border = '1px solid transparent'; // the editor's frame takes up room too
-	container.style.boxSizing = 'border-box';
-	container.style.display = 'flex';
-	container.style.alignItems = 'center';
-	container.style.justifyContent = 'center';
-	container.style.overflow = 'hidden';
+/** How far the shape reaches left and right of `x` between two heights. */
+function roomAround(points: Point[], x: number, top: number, bottom: number): number {
+	let room = Infinity;
+	for (const y of [top, (top + bottom) / 2, bottom]) {
+		const crossings: number[] = [];
+		points.forEach((a, i) => {
+			const b = points[(i + 1) % points.length];
+			if (a.y <= y !== b.y <= y) crossings.push(a.x + ((y - a.y) / (b.y - a.y)) * (b.x - a.x));
+		});
+		const left = Math.max(...crossings.filter((c) => c <= x), -Infinity);
+		const right = Math.min(...crossings.filter((c) => c > x), Infinity);
+		const inside = crossings.filter((c) => c > x).length % 2 === 1;
+		room = Math.min(room, inside ? Math.min(x - left, right - x) : 0);
+	}
+	return room;
+}
 
-	const textDiv = document.createElement('div');
-	textDiv.style.fontFamily = `'${style.fontFamily}', 'Comic Neue', 'Comic Sans MS', sans-serif`;
-	textDiv.style.fontSize = `${computedFontSize}px`;
-	textDiv.style.fontWeight = String(style.fontWeight);
-	textDiv.style.fontStyle = style.fontStyle ?? 'normal';
-	textDiv.style.writingMode = style.writingMode === 'vertical' ? 'vertical-rl' : 'horizontal-tb';
-	textDiv.style.textOrientation = style.writingMode === 'vertical' ? 'upright' : 'mixed';
-	textDiv.style.textAlign = style.textAlign || 'center';
-	textDiv.style.lineHeight = String(style.lineHeight);
-	textDiv.style.letterSpacing = `${style.letterSpacing}px`;
-	textDiv.style.wordBreak = 'break-word';
-	textDiv.style.overflowWrap = 'break-word';
-	textDiv.style.whiteSpace = 'pre-wrap';
-	textDiv.style.width = '100%';
-	textDiv.style.textTransform = 'uppercase';
+/** Centre of the shape's area, which a bubble's thin tail hardly moves. */
+function centreOf(points: Point[]): Point {
+	let area = 0;
+	let x = 0;
+	let y = 0;
+	points.forEach((a, i) => {
+		const b = points[(i + 1) % points.length];
+		const cross = a.x * b.y - b.x * a.y;
+		area += cross;
+		x += (a.x + b.x) * cross;
+		y += (a.y + b.y) * cross;
+	});
+	const box = getBBox(points);
+	if (Math.abs(area) < 1) return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+	return { x: x / (3 * area), y: y / (3 * area) };
+}
 
-	const isVertical = style.writingMode === 'vertical';
-	const uppercaseText = toFontText(text, style.fontFamily).toUpperCase();
-	let html = '';
+/** Length of the line made of parts `from` to `to`. */
+type Measure = (from: number, to: number) => number;
 
-	if (isVertical) {
-		for (let i = 0; i < uppercaseText.length; i++) {
-			const char = uppercaseText[i];
-			if (char === '\n') {
-				html += '<span data-newline="true"><br/></span>';
-			} else if (char === ' ') {
-				html += '<span data-space="true">&nbsp;</span>';
-			} else {
-				html += `<span>${escapeHtml(char)}</span>`;
-			}
-		}
-	} else {
-		const tokens = tokenizeText(uppercaseText);
-		for (const token of tokens) {
-			if (token.includes('\n')) {
-				const subparts = token.split('\n');
-				for (let i = 0; i < subparts.length; i++) {
-					if (i > 0) {
-						html += '<span data-newline="true"><br/></span>';
-					}
-					if (subparts[i]) {
-						html += `<span>${escapeHtml(subparts[i])}</span>`;
+/** The line made of parts `from` to `to`, with a hyphen if it ends inside a word. */
+function lineOf(parts: Part[], from: number, to: number): string {
+	let text = '';
+	for (let i = from; i <= to; i++) {
+		text += parts[i].text;
+		if (i < to && parts[i].then === 'space') text += ' ';
+	}
+	return parts[to].then === 'syllable' ? `${text}-` : text;
+}
+
+/**
+ * The best way to break the text into exactly as many lines as there are `rooms`,
+ * or null if it doesn't fit. Lines come out in proportion to their room, so the
+ * text takes the shape of the bubble.
+ */
+function breakLines(
+	parts: Part[],
+	rooms: number[],
+	measure: Measure,
+	force: boolean
+): { ends: number[]; cost: number } | null {
+	const count = parts.length;
+	let total = 0;
+	for (let i = 0; i < count; i++) total += measure(i, i);
+	const scale = rooms.reduce((a, b) => a + b, 0) / Math.max(total, 1) ** 2;
+	// costs[j]: cheapest way to set the first j parts in the lines so far.
+	let costs = new Array<number>(count + 1).fill(Infinity);
+	costs[0] = 0;
+	const starts: number[][] = [];
+	for (const room of rooms) {
+		const next = new Array<number>(count + 1).fill(Infinity);
+		const start = new Array<number>(count + 1).fill(0);
+		for (let from = 0; from < count; from++) {
+			if (costs[from] === Infinity) continue;
+			// A word is cut once at most, so a line may not start and end inside the same one.
+			let cutBefore = from > 0 && parts[from - 1].then === 'syllable';
+			for (let to = from; to < count; to++) {
+				const { then } = parts[to];
+				const length = measure(from, to);
+				const over = Math.max(0, length - room);
+				if (then !== 'syllable') cutBefore = false;
+				if ((!over || force) && !cutBefore) {
+					const cut = then === 'syllable' ? 1.5 : then === 'hyphen' ? 0.15 : 0;
+					const spill = over ? 20 + (20 * over) / Math.max(room, 1) : 0;
+					const cost = costs[from] + (length ** 2 / Math.max(room, 1)) * scale + cut + spill;
+					if (cost < next[to + 1]) {
+						next[to + 1] = cost;
+						start[to + 1] = from;
 					}
 				}
-			} else if (token.trim() === '') {
-				html += `<span data-space="true">${token}</span>`;
-			} else {
-				html += `<span>${escapeHtml(token)}</span>`;
+				// The hyphen of a split word may be all that doesn't fit.
+				if (then === 'newline' || (over && then !== 'syllable')) break;
 			}
+		}
+		starts.push(start);
+		costs = next;
+	}
+	if (costs[count] === Infinity) return null;
+	const ends: number[] = [];
+	for (let line = rooms.length - 1, end = count; line >= 0; end = starts[line--][end]) {
+		ends.unshift(end);
+	}
+	return { ends, cost: costs[count] };
+}
+
+/** Inside the shape with a margin, right up to its edge, or in its bounding box at any cost. */
+type Fit = 'margin' | 'edge' | 'box';
+
+interface Block {
+	lines: Line[];
+	centre: Point;
+	cost: number;
+}
+
+/** Sets the text at one size, or returns null if it doesn't fit the shape. */
+function setAt(
+	parts: Part[],
+	points: Point[],
+	centres: Point[],
+	size: number,
+	style: TypesetStyle,
+	measure: Measure,
+	fit: Fit
+): Block | null {
+	const pitch = size * style.lineHeight;
+	const box = getBBox(points);
+	const margin = fit === 'margin' ? size * 0.25 : 0;
+	const least = 1 + parts.slice(0, -1).filter((p) => p.then === 'newline').length;
+	const most = fit === 'box' ? Infinity : Math.floor(box.height / pitch) + 1;
+	let found: Block | null = null;
+	for (const centre of centres) {
+		for (let count = least; count <= Math.min(parts.length, most); count++) {
+			const rooms = Array.from({ length: count }, (_, i) => {
+				if (fit === 'box') return box.width;
+				const middle = centre.y + (i - (count - 1) / 2) * pitch;
+				// Capitals reach about this far above and below the middle of the line.
+				const half = size * 0.4 + margin;
+				return Math.max(
+					0,
+					2 * (roomAround(points, centre.x, middle - half, middle + half) - margin)
+				);
+			});
+			if (fit !== 'box' && Math.min(...rooms) <= 0) break;
+			// Aligned text starts at one edge, so every line gets the same room.
+			const even = style.textAlign === 'center' ? rooms : rooms.map(() => Math.min(...rooms));
+			const set = breakLines(parts, even, measure, fit === 'box');
+			if (!set) continue;
+			const lines = set.ends.map((end, i) => {
+				const from = i ? set.ends[i - 1] : 0;
+				return { text: lineOf(parts, from, end - 1), length: measure(from, end - 1) };
+			});
+			const width = Math.max(...lines.map((line) => line.length), 1);
+			const aspect = width / (count * pitch);
+			const wanted = Math.sqrt((GOOD_ASPECT * box.width) / box.height);
+			const tall = fit === 'box' ? Math.max(0, (count * pitch) / box.height - 1) * 20 : 0;
+			// Someone who breaks lines by hand wants no more breaks than needed.
+			const extra = least > 1 ? count - least : 0;
+			const cost = set.cost + 0.4 * Math.abs(Math.log(aspect / wanted)) + tall + extra;
+			if (!found || cost < found.cost) found = { lines, centre, cost };
 		}
 	}
+	return found;
+}
 
-	textDiv.innerHTML = html;
-	container.appendChild(textDiv);
-	document.body.appendChild(container);
+/** Places the text in the shape at the style's size, or the best automatic one up to `normal`. */
+export function layoutLettering(
+	typed: string,
+	shape: Point[],
+	style: TypesetStyle,
+	page: { width: number; height: number },
+	normal = normalFontSize(page)
+): Lettering {
+	const vertical = style.writingMode === 'vertical';
+	// Lettering is always drawn in capitals, which are wider than the typed text.
+	const text = toFontText(typed, style.fontFamily).toUpperCase().trim();
+	// Vertical text is laid out on its side: its lines are columns, from right to left.
+	const points = vertical ? shape.map(({ x, y }) => ({ x: y, y: -x })) : shape;
+	const box = getBBox(points);
+	const centres = [centreOf(points), { x: box.x + box.width / 2, y: box.y + box.height / 2 }];
 
-	const spans = textDiv.querySelectorAll('span');
-	const containerRect = container.getBoundingClientRect();
-
-	const linesMap = new Map<number, { text: string; spanTops: number[] }>();
-	const chars: TextLayoutChar[] = [];
-
-	// Group horizontal lines by their top coordinate (using a tolerance of 5px)
-	const getGroupKey = (coord: number) => {
-		for (const key of linesMap.keys()) {
-			if (Math.abs(key - coord) < 5) {
-				return key;
-			}
-		}
-		return coord;
+	const ctx = document.createElement('canvas').getContext('2d')!;
+	ctx.font = fontOf(style, 100);
+	const spacing = style.letterSpacing ?? 0;
+	/** Measures each possible line once, for every size. */
+	const measured = (parts: Part[]) => {
+		const known: { width: number; count: number }[][] = parts.map(() => []);
+		return (size: number): Measure =>
+			(from, to) => {
+				const { width, count } = (known[from][to] ??= measureLine(lineOf(parts, from, to)));
+				return (width * size) / 100 + count * spacing;
+			};
+	};
+	const measureLine = (line: string) => {
+		const count = [...line].length;
+		return { width: vertical ? count * 100 : ctx.measureText(line).width, count };
 	};
 
-	let currentLineKey = -1;
-
-	for (const span of spans) {
-		if (span.getAttribute('data-newline') === 'true') {
-			currentLineKey = -1;
-			continue;
+	const whole = splitText(text, 'words');
+	const hyphens = splitText(text, 'hyphens');
+	const split = splitText(text, 'syllables');
+	const measures = new Map([whole, hyphens, split].map((parts) => [parts, measured(parts)]));
+	const at = (size: number, parts: Part[], fit: Fit = 'margin') =>
+		setAt(parts, points, centres, size, style, measures.get(parts)!(size), fit);
+	/** Largest size, down from `from`, at which the parts fit. */
+	const largest = (parts: Part[], from: number, to: number) => {
+		for (let size = from; size >= to; size -= 0.5) {
+			const block = at(size, parts);
+			if (block) return { size, block };
 		}
+		return null;
+	};
 
-		const rect = span.getBoundingClientRect();
-		const x = rect.left - containerRect.left;
-		const y = rect.top - containerRect.top;
-		const charVal = span.textContent || '';
-
-		if (isVertical) {
-			chars.push({ char: charVal, x, y });
-		} else {
-			for (const part of splitWhereWrapped(span)) {
-				const groupKey = getGroupKey(part.top);
-				if (currentLineKey === -1 || Math.abs(groupKey - currentLineKey) >= 5) {
-					currentLineKey = groupKey;
-				}
-
-				if (!linesMap.has(currentLineKey)) {
-					linesMap.set(currentLineKey, { text: '', spanTops: [] });
-				}
-				const lineObj = linesMap.get(currentLineKey)!;
-				lineObj.text += part.text;
-				lineObj.spanTops.push(part.top - containerRect.top);
-			}
+	let size = style.fontSize;
+	let block: Block | null = null;
+	if (!text) return { fontSize: size, pieces: [], box: getBBox(shape) };
+	if (style.autoFit) {
+		const smallest = normal * SMALLEST;
+		let chosen = largest(whole, normal, smallest);
+		for (const [parts, { below, gain }] of [
+			[hyphens, HYPHEN_BREAK],
+			[split, SYLLABLE_BREAK]
+		] as const) {
+			if (chosen && chosen.size >= normal * below) break;
+			const enough = (chosen?.size ?? 0) * gain;
+			chosen = largest(parts, normal, Math.max(enough, smallest)) ?? chosen;
 		}
+		size = chosen?.size ?? smallest;
+		block = chosen?.block ?? null;
 	}
+	// At a size that was set by hand, touching the edge is better than a split word.
+	block ??=
+		[whole, hyphens, split].reduce<Block | null>(
+			(found, parts) => found ?? at(size, parts) ?? at(size, parts, 'edge'),
+			null
+		) ?? at(size, whole, 'box')!;
 
-	document.body.removeChild(container);
-
-	const lines: TextLayoutLine[] = [];
-	if (!isVertical) {
-		const sortedKeys = Array.from(linesMap.keys()).sort((a, b) => a - b);
-		for (const key of sortedKeys) {
-			const lineObj = linesMap.get(key)!;
-			const avgY = lineObj.spanTops.reduce((sum, val) => sum + val, 0) / lineObj.spanTops.length;
-			lines.push({
-				text: lineObj.text,
-				y: avgY
-			});
+	const { lines, centre } = block;
+	const pitch = size * style.lineHeight;
+	const width = Math.max(...lines.map((line) => line.length));
+	const capital = (ctx.measureText('H').actualBoundingBoxAscent * size) / 100;
+	const pieces: LetteringPiece[] = [];
+	lines.forEach((line, i) => {
+		const middle = centre.y + (i - (lines.length - 1) / 2) * pitch;
+		const slack = width - line.length;
+		const indent = style.textAlign === 'left' ? 0 : style.textAlign === 'right' ? slack : slack / 2;
+		// The space after the last letter is not part of the line's look.
+		const start = centre.x - (width - spacing) / 2 + indent;
+		if (!vertical) {
+			pieces.push({ text: line.text, x: start, y: middle + capital / 2 });
+			return;
 		}
-	}
+		[...line.text].forEach((char, j) => {
+			const wide = (ctx.measureText(char).width * size) / 100;
+			const along = start + j * (size + spacing) + size / 2;
+			if (char !== ' ') pieces.push({ text: char, x: -middle - wide / 2, y: along + capital / 2 });
+		});
+	});
 
-	return { lines, chars };
+	const dx = style.offsetX ?? 0;
+	const dy = style.offsetY ?? 0;
+	const tall = lines.length * pitch;
+	return {
+		fontSize: size,
+		pieces: pieces.map(({ text, x, y }) => ({ text, x: x + dx, y: y + dy })),
+		box: vertical
+			? { x: -centre.y - tall / 2 + dx, y: centre.x - width / 2 + dy, width: tall, height: width }
+			: { x: centre.x - width / 2 + dx, y: centre.y - tall / 2 + dy, width, height: tall }
+	};
 }

@@ -12,25 +12,29 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import os
 import sys
 import urllib.request
+from collections.abc import Callable
 from pathlib import Path
 
-MODELS_DIR = Path(__file__).resolve().parent / "models"
-RELEASE_URL = (
-    "https://github.com/hackermen0/Bubblewright/releases/download/models-v1"
+MODELS_DIR = Path(os.environ.get("BUBBLEWRIGHT_DATA_DIR") or Path(__file__).parent).resolve() / "models"
+# The commit that added both files, so the links keep working if they move.
+REPOSITORY_URL = (
+    "https://raw.githubusercontent.com/hackermen0/Bubblewright/"
+    "d65395422fa338839982d1d6eefc406f886ce3fe/Backend/models"
 )
 
 MODELS = {
     # YOLOv8m-seg fine-tuned for this project.
     "speech_bubble_detector.pt": {
-        "url": f"{RELEASE_URL}/speech_bubble_detector.pt",
+        "url": f"{REPOSITORY_URL}/speech_bubble_detector.pt",
         "sha256": "c541b6ce32f6db00f63ac00c99588c008da59fa5d7219ee4ef9b233a23643a6f",
     },
     # YOLO12m from deepghs/AnimeText_yolo (GPL-3.0), mirrored because the
     # original repository requires a Hugging Face login.
     "text_detector.onnx": {
-        "url": f"{RELEASE_URL}/text_detector.onnx",
+        "url": f"{REPOSITORY_URL}/text_detector.onnx",
         "sha256": "c1ab3098b067ffa0368d9a52520e5e5b20faacd25a780aa9405e743f788b29db",
     },
     # LaMa fine-tuned on manga, dynamic input size (Apache-2.0).
@@ -55,7 +59,7 @@ def is_valid(name: str) -> bool:
     return path.exists() and sha256_of(path) == MODELS[name]["sha256"]
 
 
-def download(name: str) -> Path:
+def download(name: str, on_progress: Callable[[int], None] = lambda done: None) -> Path:
     """Download one model, verify its checksum and move it into place."""
     model = MODELS[name]
     target = MODELS_DIR / name
@@ -68,6 +72,7 @@ def download(name: str) -> Path:
             with open(partial, "wb") as f:
                 while chunk := response.read(1 << 20):
                     f.write(chunk)
+                    on_progress(f.tell())
         if sha256_of(partial) != model["sha256"]:
             raise ValueError(f"Checksum mismatch for {name}")
         partial.replace(target)

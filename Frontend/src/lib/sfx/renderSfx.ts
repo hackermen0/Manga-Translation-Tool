@@ -22,25 +22,31 @@ export interface SfxImage {
 function measureLetters(ctx: CanvasRenderingContext2D, text: string, font: string) {
 	ctx.font = `200px "${font}", sans-serif`;
 	const capital = ctx.measureText('H').actualBoundingBoxAscent || 140;
-	const letters: Letter[] = [...text].map((char) => ({
-		char,
-		ratio: Math.max(ctx.measureText(char).width / capital, 0.15)
-	}));
-	return { capital, letters };
+	const lines: Letter[][] = text.split('\n').map((line) =>
+		[...line].map((char) => ({
+			char,
+			ratio: Math.max(ctx.measureText(char).width / capital, 0.15)
+		}))
+	);
+	return { capital, lines };
 }
 
 export function renderSfx(bubble: MangaBubble): SfxImage | null {
 	const style = bubble.typeset?.sfx;
-	const typed = bubble.en_text?.trim().replace(/\s+/g, ' ').toUpperCase();
+	const typed = bubble.en_text
+		?.trim()
+		.replace(/[^\S\n]+/g, ' ')
+		.replace(/ ?\n ?/g, '\n')
+		.toUpperCase();
 	if (!style || !typed) return null;
 	const font = bubble.typeset!.fontFamily;
 	const text = toFontText(typed, font);
 
 	const canvas = document.createElement('canvas');
 	const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
-	const { capital, letters } = measureLetters(ctx, text, font);
+	const { capital, lines } = measureLetters(ctx, text, font);
 	const box = getBBox(bubble.points);
-	const placed = layoutSfx(letters, style, bubble.id).map((p) => ({
+	const placed = layoutSfx(lines, style, bubble.id).map((p) => ({
 		...p,
 		x: p.x + box.x,
 		y: p.y + box.y
@@ -59,10 +65,10 @@ export function renderSfx(bubble: MangaBubble): SfxImage | null {
 	ctx.font = `200px "${font}", sans-serif`;
 	ctx.textAlign = 'center';
 	ctx.textBaseline = 'alphabetic';
-	placed.forEach((p, i) => {
+	placed.forEach((p) => {
 		ctx.setTransform(SCALE, 0, 0, SCALE, (p.x - x) * SCALE, (p.y - y) * SCALE);
 		ctx.rotate(p.angle);
-		ctx.scale(p.width / (letters[i].ratio * capital), p.height / capital);
+		ctx.scale(p.width / (p.ratio * capital), p.height / capital);
 		ctx.fillText(p.char, 0, capital / 2);
 	});
 

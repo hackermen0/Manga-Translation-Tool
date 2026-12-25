@@ -34,6 +34,7 @@
 		"@lucide/svelte": "^0.513.0",
 		"@tailwindcss/vite": "^4.1.7",
 		"bits-ui": "^2.2.0",
+		"hyphen": "^1.14.1",
 		"jszip": "^3.10.1",
 		"tailwind-merge": "^3.3.0",
 		"tailwindcss": "^4.1.7",

@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { Scissors, MousePointer2, Move, Type, Pencil, Trash2 } from '@lucide/svelte';
 	import { editorState, DEFAULT_TYPESET_STYLE } from '$lib/stores/Editor.svelte';
-	import type { MangaBubble, Point } from '$lib/stores/Editor.svelte';
+	import type { MangaBubble } from '$lib/stores/Editor.svelte';
+	import { splitShape } from '$lib/export/splitShape';
 
 	let isSplitting = $state(false);
 	let splitText1 = $state('');
@@ -11,22 +12,6 @@
 	let activeBubble = $derived(
 		editorState.activePage?.bubbles.find((b) => b.id === editorState.activeBubbleId)
 	);
-
-	function getBBox(points: Point[]) {
-		if (!points || points.length === 0) return { x: 0, y: 0, width: 0, height: 0 };
-		const xs = points.map((p) => p.x);
-		const ys = points.map((p) => p.y);
-		const minX = Math.min(...xs);
-		const minY = Math.min(...ys);
-		const maxX = Math.max(...xs);
-		const maxY = Math.max(...ys);
-		return {
-			x: minX,
-			y: minY,
-			width: maxX - minX,
-			height: maxY - minY
-		};
-	}
 
 	function handleStartSplit() {
 		if (!activeBubble) return;
@@ -50,42 +35,7 @@
 		if (!activeBubble || !editorState.activePage) return;
 
 		const page = editorState.activePage;
-		const bbox = getBBox(activeBubble.points);
-
-		let points1: Point[] = [];
-		let points2: Point[] = [];
-
-		if (splitDirection === 'vertical') {
-			// Top half
-			points1 = [
-				{ x: bbox.x, y: bbox.y },
-				{ x: bbox.x + bbox.width, y: bbox.y },
-				{ x: bbox.x + bbox.width, y: bbox.y + bbox.height / 2 },
-				{ x: bbox.x, y: bbox.y + bbox.height / 2 }
-			];
-			// Bottom half
-			points2 = [
-				{ x: bbox.x, y: bbox.y + bbox.height / 2 },
-				{ x: bbox.x + bbox.width, y: bbox.y + bbox.height / 2 },
-				{ x: bbox.x + bbox.width, y: bbox.y + bbox.height },
-				{ x: bbox.x, y: bbox.y + bbox.height }
-			];
-		} else {
-			// Left half
-			points1 = [
-				{ x: bbox.x, y: bbox.y },
-				{ x: bbox.x + bbox.width / 2, y: bbox.y },
-				{ x: bbox.x + bbox.width / 2, y: bbox.y + bbox.height },
-				{ x: bbox.x, y: bbox.y + bbox.height }
-			];
-			// Right half
-			points2 = [
-				{ x: bbox.x + bbox.width / 2, y: bbox.y },
-				{ x: bbox.x + bbox.width, y: bbox.y },
-				{ x: bbox.x + bbox.width, y: bbox.y + bbox.height },
-				{ x: bbox.x + bbox.width / 2, y: bbox.y + bbox.height }
-			];
-		}
+		const [points1, points2] = splitShape(activeBubble.points, splitDirection);
 
 		const originalId = activeBubble.id;
 		const newId = Math.max(...page.bubbles.map((b) => b.id), 0) + 1;

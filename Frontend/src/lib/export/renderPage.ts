@@ -3,7 +3,8 @@ import { BACKEND_URL } from '$lib/config';
 import { DEFAULT_TYPESET_STYLE, type MangaPage, type TypesetStyle } from '$lib/stores/EditorTypes';
 import { renderSfx } from '$lib/sfx/renderSfx';
 import { createStrokeCanvas, drawStrokes } from './strokes';
-import { autoFitFontSize, getBBox, getTextLayout } from './textLayout';
+import { layoutBubble } from './bubbleLayout';
+import { fontOf, getBBox, type LetteringPiece } from './textLayout';
 
 /** How the finished page is combined with the original in the quality-check view. */
 export type CompareView =
@@ -65,10 +66,7 @@ async function loadPageFonts(page: MangaPage): Promise<void> {
 	const fonts = page.bubbles
 		.filter((bubble) => bubble.en_text?.trim())
 		.map((bubble) => {
-			const style = bubble.typeset ?? DEFAULT_TYPESET_STYLE;
-			const italic = style.fontStyle === 'italic' ? 'italic ' : '';
-			const bold = style.fontWeight === 'bold' || style.fontWeight === 700 ? 'bold ' : '';
-			const font = `${italic}${bold}16px "${style.fontFamily}"`;
+			const font = fontOf(bubble.typeset ?? DEFAULT_TYPESET_STYLE, 16);
 			return document.fonts.load(font).catch((err) => {
 				console.warn(`Failed to pre-load font: ${font}`, err);
 			});
@@ -100,53 +98,14 @@ function drawLettering(ctx: CanvasRenderingContext2D, page: MangaPage) {
 				continue;
 			}
 
-			const computedFontSize = style.autoFit
-				? autoFitFontSize(bubble.en_text, bbox.width, bbox.height, style)
-				: style.fontSize;
-
-			const padding = Math.min(bbox.width, bbox.height) * 0.1;
-			const isVertical = style.writingMode === 'vertical';
-
-			const startX = bbox.x + (style.offsetX ?? 0);
-			const startY = bbox.y + (style.offsetY ?? 0);
-
-			const layout = getTextLayout(
-				bubble.en_text,
-				bbox.width,
-				bbox.height,
-				style,
-				computedFontSize
-			);
-
+			const { fontSize, pieces } = layoutBubble(bubble, page.bubbles, {
+				width: ctx.canvas.width,
+				height: ctx.canvas.height
+			});
 			ctx.save();
-
-			// Configure font
-			const fontStylePart = style.fontStyle === 'italic' ? 'italic ' : '';
-			const fontWeightPart = style.fontWeight === 'bold' || style.fontWeight === 700 ? 'bold ' : '';
-			ctx.font = `${fontStylePart}${fontWeightPart}${computedFontSize}px "${style.fontFamily}", "Comic Neue", "Comic Sans MS", sans-serif`;
-
-			if (style.letterSpacing !== undefined) {
-				// @ts-ignore
-				ctx.letterSpacing = `${style.letterSpacing}px`;
-			}
-
-			ctx.textBaseline = 'top';
-			ctx.textAlign = isVertical ? 'left' : style.textAlign || 'center';
-
-			let pieces: { text: string; x: number; y: number }[];
-			if (isVertical) {
-				pieces = layout.chars.map((c) => ({ text: c.char.trim(), x: startX + c.x, y: startY + c.y }));
-			} else {
-				let x = startX + bbox.width / 2;
-				if (style.textAlign === 'left') {
-					x = startX + padding;
-				} else if (style.textAlign === 'right') {
-					x = startX + bbox.width - padding;
-				}
-				pieces = layout.lines.map((line) => ({ text: line.text.trim(), x, y: startY + line.y }));
-			}
+			ctx.font = fontOf(style, fontSize);
+			ctx.letterSpacing = `${style.letterSpacing ?? 0}px`;
 			drawPieces(ctx, pieces, style);
-
 			ctx.restore();
 		}
 	}
@@ -155,7 +114,7 @@ function drawLettering(ctx: CanvasRenderingContext2D, page: MangaPage) {
 /** Draws every border before any letter, so no border covers a neighbouring line. */
 export function drawPieces(
 	ctx: CanvasRenderingContext2D,
-	pieces: { text: string; x: number; y: number }[],
+	pieces: LetteringPiece[],
 	style: TypesetStyle
 ) {
 	if (style.outline) {

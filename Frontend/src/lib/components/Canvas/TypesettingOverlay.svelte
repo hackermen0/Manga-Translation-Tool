@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { editorState, historyManager } from '$lib';
 	import { DEFAULT_TYPESET_STYLE } from '$lib/stores/Editor.svelte';
-	import { autoFitFontSize, toFontText } from '$lib/export/textLayout';
+	import { layoutBubble } from '$lib/export/bubbleLayout';
+	import { fontOf } from '$lib/export/textLayout';
 	import { renderSfx } from '$lib/sfx/renderSfx';
-	import type { TypesetStyle, MangaBubble } from '$lib/stores/Editor.svelte';
+	import type { MangaBubble } from '$lib/stores/Editor.svelte';
 	let { intrinsicWidth, intrinsicHeight, interactive = true } = $props<{
 		intrinsicWidth: number;
 		intrinsicHeight: number;
@@ -25,9 +26,10 @@
 		);
 	});
 
-	function fitFontSize(bubble: MangaBubble, width: number, height: number, style: TypesetStyle) {
+	function layOut(bubble: MangaBubble) {
 		fontsVersion;
-		return autoFitFontSize(bubble.en_text, width, height, style);
+		const page = { width: intrinsicWidth, height: intrinsicHeight };
+		return layoutBubble(bubble, editorState.activePage!.bubbles, page);
 	}
 
 	function drawSfx(bubble: MangaBubble) {
@@ -36,24 +38,6 @@
 		return sfx && { ...sfx, url: sfx.canvas.toDataURL() };
 	}
 
-	// Compute bounding box from polygon points
-	function getBBox(points: { x: number; y: number }[]) {
-		if (!points || points.length === 0) return { x: 0, y: 0, width: 0, height: 0, cx: 0, cy: 0 };
-		const xs = points.map((p) => p.x);
-		const ys = points.map((p) => p.y);
-		const minX = Math.min(...xs);
-		const minY = Math.min(...ys);
-		const maxX = Math.max(...xs);
-		const maxY = Math.max(...ys);
-		return {
-			x: minX,
-			y: minY,
-			width: maxX - minX,
-			height: maxY - minY,
-			cx: (minX + maxX) / 2,
-			cy: (minY + maxY) / 2
-		};
-	}
 	// Dragging state
 	let dragBubbleId: number | null = $state(null);
 	let dragStartX = 0;
@@ -315,14 +299,9 @@
 
 	{#if editorState.activePage?.bubbles}
 		{#each editorState.activePage.bubbles as bubble (bubble.id)}
-			{@const bbox = getBBox(bubble.points)}
 			{@const style = bubble.typeset ?? DEFAULT_TYPESET_STYLE}
 			{@const isSelected = editorState.activeBubbleId === bubble.id}
 			{@const pointsString = bubble.points.map((p) => `${p.x},${p.y}`).join(' ')}
-			{@const computedFontSize = style.autoFit
-				? fitFontSize(bubble, bbox.width, bbox.height, style)
-				: style.fontSize}
-			{@const padding = Math.min(bbox.width, bbox.height) * 0.1}
 			<g>
 				<!-- Bubble boundary outline -->
 				<polygon
@@ -368,89 +347,47 @@
 						></image>
 					{/if}
 				{:else if bubble.en_text?.trim()}
-					<foreignObject 
-						x={bbox.x + (style.offsetX ?? 0)} 
-						y={bbox.y + (style.offsetY ?? 0)} 
-						width={bbox.width} 
-						height={bbox.height}
+					{@const { fontSize, pieces, box } = layOut(bubble)}
+					{@const dragging = interactive && editorState.activeTypesettingTool === 'drag'}
+					{@const lettering = `font: ${fontOf(style, fontSize)}; letter-spacing: ${style.letterSpacing ?? 0}px;`}
+					<g
+						style="cursor: {dragging ? 'move' : interactive && editorState.activeTypesettingTool === 'edit' ? 'default' : 'pointer'};"
+						class="{interactive ? 'pointer-events-auto' : 'pointer-events-none'} select-none"
+						onpointerdown={interactive ? (e) => handleTextPointerDown(e, bubble.id) : null}
+						ondblclick={interactive ? (e) => handleBubbleDblClick(e, bubble.id) : null}
+						onpointerenter={() => {
+							if (interactive) hoveredBubbleId = bubble.id;
+						}}
+						onpointerleave={() => {
+							if (interactive) hoveredBubbleId = null;
+						}}
 					>
-						<!-- svelte-ignore a11y_no_static_element_interactions -->
-						<div
-							class="typeset-text-container"
-							style="
-								width: 100%;
-								height: 100%;
-								display: flex;
-								align-items: center;
-								justify-content: center;
-								overflow: hidden;
-								pointer-events: {interactive ? 'auto' : 'none'};
-								cursor: {interactive 
-									? (editorState.activeTypesettingTool === 'drag' 
-										? 'move' 
-										: (editorState.activeTypesettingTool === 'edit' 
-											? 'default' 
-											: (editorState.activeTypesettingTool === 'delete' 
-												? 'pointer' 
-												: 'pointer'))) 
-									: 'default'};
-								padding: {padding}px;
-								box-sizing: border-box;
-								border: {editorState.activeTypesettingTool === 'drag' 
-									? (isSelected ? '1px dashed #6366f1' : '1px dashed rgba(156, 163, 175, 0.5)') 
-									: '1px dashed transparent'};
-								border-radius: 4px;
-								background-color: {isSelected && editorState.activeTypesettingTool === 'drag' ? 'rgba(99, 102, 241, 0.04)' : 'transparent'};
-								transition: border-color 0.15s, background-color 0.15s;
-							"
-							onpointerdown={interactive ? (e) => handleTextPointerDown(e, bubble.id) : null}
-							ondblclick={interactive ? (e) => handleBubbleDblClick(e, bubble.id) : null}
-							onpointerenter={() => {
-								if (interactive) hoveredBubbleId = bubble.id;
-							}}
-							onpointerleave={() => {
-								if (interactive) hoveredBubbleId = null;
-							}}
-						>
-							{#snippet lettering(extraStyle: string)}
-								<div
-									class="typeset-text"
-									style="
-										font-family: '{style.fontFamily}', 'Comic Neue', 'Comic Sans MS', sans-serif;
-										font-size: {computedFontSize}px;
-										font-weight: {style.fontWeight};
-										font-style: {style.fontStyle ?? 'normal'};
-										writing-mode: {style.writingMode === 'vertical' ? 'vertical-rl' : 'horizontal-tb'};
-										text-orientation: {style.writingMode === 'vertical' ? 'upright' : 'mixed'};
-										color: {style.fontColor};
-										text-align: {style.textAlign};
-										line-height: {style.lineHeight};
-										letter-spacing: {style.letterSpacing}px;
-										word-break: break-word;
-										overflow-wrap: break-word;
-										white-space: pre-wrap;
-										user-select: none;
-										width: 100%;
-										text-transform: uppercase;
-										{extraStyle}
-									"
+						<rect
+							{...box}
+							fill={isSelected && dragging ? 'rgba(99, 102, 241, 0.04)' : 'transparent'}
+							stroke={dragging ? (isSelected ? '#6366f1' : 'rgba(156, 163, 175, 0.5)') : 'none'}
+							stroke-dasharray="3"
+							rx="4"
+						></rect>
+						<!-- Every border before any letter, so none covers a neighbouring line. -->
+						{#if style.outline}
+							{#each pieces as { text, x, y }}
+								<text
+									{x}
+									{y}
+									style={lettering}
+									fill="none"
+									stroke={style.outlineColor ?? '#ffffff'}
+									stroke-width={style.outlineWidth ?? 2}
+									stroke-linejoin="round"
+									stroke-linecap="round">{text}</text
 								>
-									{toFontText(bubble.en_text, style.fontFamily)}
-								</div>
-							{/snippet}
-							<!-- The border is a layer of its own, so it never covers a neighbouring line. -->
-							<div style="position: relative; width: 100%;">
-								{#if style.outline}
-									<div aria-hidden="true" style="position: absolute; inset: 0;">
-										{@render lettering(
-											`-webkit-text-stroke: ${style.outlineWidth ?? 2}px ${style.outlineColor ?? '#ffffff'};`
-										)}
-									</div>
-								{/if}
-								{@render lettering('position: relative;')}
-							</div>
-						</div>
-					</foreignObject>
+							{/each}
+						{/if}
+						{#each pieces as { text, x, y }}
+							<text {x} {y} style={lettering} fill={style.fontColor}>{text}</text>
+						{/each}
+					</g>
 				{/if}
 
 				<!-- Polygon edit handles -->

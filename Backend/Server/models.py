@@ -28,6 +28,7 @@ class SfxStyleModel(BaseModel):
     spine: List[SfxSpinePointModel] = []
     arrange: str | None = "auto"
     scale: float | None = 1
+    spacing: float | None = 0
     turn: float | None = 0
     curve: float | None = 0
 
@@ -48,6 +49,7 @@ class TypesetStyleModel(BaseModel):
     outline: bool | None = False
     outlineColor: str | None = "#ffffff"
     outlineWidth: float | None = 2.0
+    spread: bool | None = None
     sfx: SfxStyleModel | None = None
 
 

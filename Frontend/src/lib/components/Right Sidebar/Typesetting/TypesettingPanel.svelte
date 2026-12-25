@@ -15,6 +15,8 @@
 	} from '@lucide/svelte';
 	import { Button, editorState, historyManager } from '$lib';
 	import { DEFAULT_TYPESET_STYLE } from '$lib/stores/Editor.svelte';
+	import { imageState } from '$lib/stores/Image.svelte';
+	import { layoutBubble, maySpread } from '$lib/export/bubbleLayout';
 	import { withLookOf } from '$lib/sfx/style';
 	import { Separator } from 'bits-ui';
 	import SfxStyleSection from './SfxStyleSection.svelte';
@@ -252,6 +254,33 @@
 		editorState.setActiveSession('detection');
 		await editorState.detectBubbles();
 	}
+	// Bumped once the font has loaded: text measured with a fallback font is the wrong size.
+	let fontsVersion = $state(0);
+	$effect(() => {
+		const { fontFamily } = activeBubble?.typeset ?? DEFAULT_TYPESET_STYLE;
+		document.fonts.load(`16px "${fontFamily}"`).finally(() => fontsVersion++);
+	});
+
+	/** The size on the page, which Auto-fit chooses itself. */
+	let shownFontSize = $derived.by(() => {
+		fontsVersion;
+		const style = activeBubble?.typeset ?? DEFAULT_TYPESET_STYLE;
+		const page = imageState.layerList[0];
+		if (!activeBubble?.en_text?.trim() || !style.autoFit || style.sfx || !page?.width) {
+			return style.fontSize;
+		}
+		return layoutBubble(activeBubble, editorState.activePage!.bubbles, page).fontSize;
+	});
+
+	/** Turning it off keeps the size on screen, as a start for adjusting by hand. */
+	function setAutoFit(on: boolean) {
+		const bubble = editorState.activePage!.bubbles[activeBubbleIndex];
+		if (!on) {
+			bubble.typeset!.fontSize = shownFontSize;
+			bubble.typeset!.spread = maySpread(bubble.typeset!);
+		}
+		bubble.typeset!.autoFit = on;
+	}
 	function handleStyleChange() {
 		editorState.saveTypesetting();
 	}
@@ -421,9 +450,7 @@
 												...DEFAULT_TYPESET_STYLE
 											};
 										}
-										editorState.activePage.bubbles[activeBubbleIndex].typeset!.autoFit = (
-											e.target as HTMLInputElement
-										).checked;
+										setAutoFit((e.target as HTMLInputElement).checked);
 										handleStyleChange();
 										endStyleChange();
 									}
@@ -438,7 +465,8 @@
 							type="range"
 							min="6"
 							max="120"
-							value={typeset.fontSize}
+							step="0.5"
+							value={shownFontSize}
 							disabled={typeset.autoFit}
 							onpointerdown={startStyleChange}
 							onchange={endStyleChange}
@@ -461,7 +489,8 @@
 							type="number"
 							min="6"
 							max="120"
-							value={typeset.fontSize}
+							step="0.5"
+							value={shownFontSize}
 							disabled={typeset.autoFit}
 							onfocus={handleTextFocus}
 							onblur={handleTextBlur}
@@ -582,6 +611,26 @@
 					</div>
 
 					{#if typeset.outline}
+						{#if typeset.writingMode !== 'vertical'}
+							<label
+								class="flex cursor-pointer items-center justify-between text-xs font-semibold text-gray-500 select-none"
+								title="For text over the artwork. Turn it off to keep the text inside its region."
+							>
+								Spread wider than the region
+								<input
+									type="checkbox"
+									checked={maySpread(typeset)}
+									onchange={(e) => {
+										startStyleChange();
+										editorState.activePage!.bubbles[activeBubbleIndex].typeset!.spread =
+											e.currentTarget.checked;
+										handleStyleChange();
+										endStyleChange();
+									}}
+									class="accent-accent h-4 w-4 rounded"
+								/>
+							</label>
+						{/if}
 						<div class="flex flex-row gap-4">
 							<!-- Border Size Slider -->
 							<div class="flex flex-1 flex-col gap-1.5">

@@ -1,7 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_TYPESET_STYLE, type TypesetStyle } from '$lib/stores/EditorTypes';
 import { drawPieces } from './renderPage';
-import { autoFitFontSize, getBBox, toFontText, tokenizeText } from './textLayout';
+import { splitShape } from './splitShape';
+import { getBBox, layoutLettering, normalFontSize, splitText, toFontText } from './textLayout';
 
 describe('getBBox', () => {
 	it('encloses every point of the bubble', () => {
@@ -18,14 +19,31 @@ describe('getBBox', () => {
 	});
 });
 
-describe('tokenizeText', () => {
+describe('splitText', () => {
+	const texts = (text: string, at: 'words' | 'hyphens' | 'syllables') =>
+		splitText(text, at).map((p) => p.text);
+
 	it('allows line breaks at spaces and after hyphens', () => {
-		expect(tokenizeText('AISAKA-SAN IS HERE')).toEqual(['AISAKA-', 'SAN', ' ', 'IS', ' ', 'HERE']);
+		expect(splitText('AISAKA-SAN IS', 'hyphens')).toEqual([
+			{ text: 'AISAKA-', then: 'hyphen' },
+			{ text: 'SAN', then: 'space' },
+			{ text: 'IS', then: 'newline' }
+		]);
+		expect(texts('AISAKA-SAN IS', 'words')).toEqual(['AISAKA-SAN', 'IS']);
 	});
 
-	it('never loses characters', () => {
-		const text = 'WAIT--  what?\nNo - way';
-		expect(tokenizeText(text).join('')).toBe(text);
+	it('keeps dashes with the word before them', () => {
+		expect(texts('WAIT-- H-.. -NO', 'hyphens')).toEqual(['WAIT--', 'H-..', '-NO']);
+	});
+
+	it('splits long words between syllables only', () => {
+		expect(texts('BECAUSE NERVOUS?!', 'syllables')).toEqual(['BE', 'CAUSE', 'NER', 'VOUS?!']);
+		expect(texts('PRETTY BEFORE WHAT', 'syllables')).toEqual(['PRETTY', 'BEFORE', 'WHAT']);
+	});
+
+	it('splits long rows of marks', () => {
+		expect(texts('HAPPY~~~...!!', 'syllables')).toEqual(['HAPPY~~~', '...!!']);
+		expect(texts('HEHE...?', 'syllables')).toEqual(['HEHE...?']);
 	});
 });
 
@@ -61,12 +79,7 @@ describe('drawPieces', () => {
 
 	it('never draws a border over letters', () => {
 		const { calls, lineWidth } = draw({ outline: true, outlineWidth: 4 });
-		expect(calls).toEqual([
-			'border DID YOU',
-			'border SNACK?',
-			'letters DID YOU',
-			'letters SNACK?'
-		]);
+		expect(calls).toEqual(['border DID YOU', 'border SNACK?', 'letters DID YOU', 'letters SNACK?']);
 		expect(lineWidth).toBe(4); // as thick as the editor draws it
 	});
 
@@ -75,35 +88,138 @@ describe('drawPieces', () => {
 	});
 });
 
-describe('autoFitFontSize', () => {
-	/** Canvas stand-in: capitals are 0.8em wide, lowercase 0.4em, plus letter spacing. */
-	function stubCanvas() {
+describe('normalFontSize', () => {
+	it('is the same for a page, a spread and a long strip of that width', () => {
+		expect(normalFontSize({ width: 564, height: 800 })).toBe(16);
+		expect(normalFontSize({ width: 1128, height: 800 })).toBe(16);
+		expect(normalFontSize({ width: 552, height: 9000 })).toBe(16);
+	});
+});
+
+describe('layoutLettering', () => {
+	const page = { width: 1128, height: 800 };
+	const box = (width: number, height: number) => [
+		{ x: 0, y: 0 },
+		{ x: width, y: 0 },
+		{ x: width, y: height },
+		{ x: 0, y: height }
+	];
+	const oval = (width: number, height: number) =>
+		Array.from({ length: 24 }, (_, i) => ({
+			x: (width / 2) * (1 + Math.cos((i * Math.PI) / 12)),
+			y: (height / 2) * (1 + Math.sin((i * Math.PI) / 12))
+		}));
+	const style = { ...DEFAULT_TYPESET_STYLE, letterSpacing: 0 };
+	const lines = (l: { pieces: { text: string }[] }) => l.pieces.map((p) => p.text);
+
+	/** Canvas stand-in: every letter is 0.6em wide and capitals are 0.7em high. */
+	beforeEach(() => {
 		const ctx = {
 			font: '',
-			letterSpacing: '0px',
 			measureText: (text: string) => {
-				const size = parseFloat(ctx.font.match(/(\d+)px/)![1]);
-				const em = [...text].reduce((sum, c) => sum + (c !== c.toLowerCase() ? 0.8 : 0.4), 0);
-				return { width: em * size + text.length * parseFloat(ctx.letterSpacing) };
+				const size = parseFloat(ctx.font.match(/([\d.]+)px/)![1]);
+				return { width: text.length * 0.6 * size, actualBoundingBoxAscent: 0.7 * size };
 			}
 		};
 		vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
-	}
+	});
 	afterEach(() => vi.unstubAllGlobals());
 
-	it('leaves room for the longest word in capitals', () => {
-		stubCanvas();
-		const style = { ...DEFAULT_TYPESET_STYLE, letterSpacing: 2 };
-		const size = autoFitFontSize('clack', 100, 100, style);
-		const wordWidth = 5 * 0.8 * size + 5 * 2;
-		expect(wordWidth).toBeLessThanOrEqual(80);
-		expect(size).toBeGreaterThan(12);
+	it('does not blow short text up in a big bubble', () => {
+		expect(layoutLettering('Akkun!', oval(300, 300), style, page).fontSize).toBe(16);
 	});
 
-	it('shrinks long text to fit the height', () => {
-		stubCanvas();
-		const short = autoFitFontSize('hey', 120, 120, DEFAULT_TYPESET_STYLE);
-		const long = autoFitFontSize('hey '.repeat(20), 120, 120, DEFAULT_TYPESET_STYLE);
-		expect(long).toBeLessThan(short);
+	it('shrinks long text until all of it is inside the shape', () => {
+		const shape = oval(100, 100);
+		const text = 'you always look great but still';
+		const { fontSize, pieces } = layoutLettering(text, shape, style, page);
+		expect(fontSize).toBeLessThan(16);
+		expect(lines({ pieces }).join(' ')).toBe(text.toUpperCase());
+		for (const { text, x, y } of pieces) {
+			for (const px of [x, x + text.length * 0.6 * fontSize]) {
+				for (const py of [y, y - 0.7 * fontSize]) {
+					expect(((px - 50) / 50) ** 2 + ((py - 50) / 50) ** 2).toBeLessThan(1);
+				}
+			}
+		}
+	});
+
+	it('splits a word only when that makes the text much larger', () => {
+		expect(lines(layoutLettering('because', box(50, 100), style, page))).toEqual(['BE-', 'CAUSE']);
+		expect(lines(layoutLettering('because', box(66, 100), style, page))).toEqual(['BECAUSE']);
+	});
+
+	it('cuts a word once at most', () => {
+		const result = lines(layoutLettering('always complimenting me', box(71, 145), style, page));
+		expect(result.filter((line) => line.endsWith('-'))).toHaveLength(1);
+		expect(result.join('').replace('-', '')).toBe('ALWAYSCOMPLIMENTINGME');
+	});
+
+	it('keeps hyphenated names together when there is room', () => {
+		expect(lines(layoutLettering('...Ak-kun', oval(128, 129), style, page))).toEqual(['...AK-KUN']);
+		expect(lines(layoutLettering('Hii-chan', box(60, 145), style, page))).toEqual(['HII-', 'CHAN']);
+	});
+
+	it('keeps a size set by hand, and all the text, even if it cannot fit', () => {
+		const hand = { ...style, autoFit: false, fontSize: 30 };
+		const result = layoutLettering('what a day', box(40, 40), hand, page);
+		expect(result.fontSize).toBe(30);
+		expect(lines(result).join(' ')).toBe('WHAT A DAY');
+	});
+
+	it('keeps line breaks typed by hand', () => {
+		const result = layoutLettering('so\nit is', box(300, 300), style, page);
+		expect(lines(result)).toEqual(['SO', 'IT IS']);
+	});
+
+	it('moves the text, not its layout, by the offset', () => {
+		const moved = { ...style, offsetX: 7, offsetY: -3 };
+		const [a] = layoutLettering('hey', box(100, 100), style, page).pieces;
+		const [b] = layoutLettering('hey', box(100, 100), moved, page).pieces;
+		expect([b.x - a.x, b.y - a.y]).toEqual([expect.closeTo(7), expect.closeTo(-3)]);
+	});
+
+	it('sets vertical text in columns from right to left', () => {
+		const vertical = { ...style, writingMode: 'vertical' as const, autoFit: false };
+		const { pieces } = layoutLettering('ab\ncd', box(100, 100), vertical, page);
+		expect(lines({ pieces })).toEqual(['A', 'B', 'C', 'D']);
+		expect(pieces[1].y).toBeGreaterThan(pieces[0].y);
+		expect(pieces[1].x).toBeCloseTo(pieces[0].x);
+		expect(pieces[2].x).toBeLessThan(pieces[0].x);
+		expect(pieces[2].y).toBeCloseTo(pieces[0].y);
+	});
+});
+
+describe('splitShape', () => {
+	// Two joined boxes: a wide one above, a neck at 60, and a narrower one below.
+	const joined = [
+		[0, 0],
+		[100, 0],
+		[100, 55],
+		[60, 60],
+		[90, 65],
+		[90, 100],
+		[10, 100],
+		[10, 65],
+		[40, 60],
+		[0, 55]
+	].map(([x, y]) => ({ x, y }));
+
+	it('cuts joined bubbles where they meet', () => {
+		const [top, bottom] = splitShape(joined, 'vertical').map(getBBox);
+		expect(top.y + top.height).toBeCloseTo(60, 0);
+		expect([bottom.x, bottom.width]).toEqual([10, 80]);
+	});
+
+	it('cuts in the middle when no place is narrower', () => {
+		const square = [
+			{ x: 0, y: 0 },
+			{ x: 100, y: 0 },
+			{ x: 100, y: 80 },
+			{ x: 0, y: 80 }
+		];
+		const [left, right] = splitShape(square, 'horizontal').map(getBBox);
+		expect(left).toEqual({ x: 0, y: 0, width: 50, height: 80 });
+		expect(right).toEqual({ x: 50, y: 0, width: 50, height: 80 });
 	});
 });

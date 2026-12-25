@@ -7,8 +7,7 @@ export interface Letter {
 	ratio: number;
 }
 
-export interface PlacedLetter {
-	char: string;
+export interface PlacedLetter extends Letter {
 	/** Centre, in page pixels. */
 	x: number;
 	y: number;
@@ -22,6 +21,7 @@ export interface PlacedLetter {
 const MOST_STRETCH = 1.6; // lettering is often drawn taller or wider, up to a point
 const ACROSS = 1.45; // a level word may reach past the column the original stood in
 const GAP = 0.94; // share of its cell a letter fills
+const LINE_PITCH = 1.12; // from one line to the next, in letter heights
 const SMALL = /[.,'’\-–~…]/;
 
 /** Repeatable random numbers from 0 to 1. */
@@ -88,15 +88,76 @@ function cells(spine: SfxSpinePoint[], shares: number[]) {
 	return result;
 }
 
+/** The middle `share` of the line. */
+function middlePart(spine: SfxSpinePoint[], share: number): SfxSpinePoint[] {
+	if (share >= 1) return spine;
+	const total = spineLength(spine);
+	const [from, to] = [(1 - share) / 2, (1 + share) / 2];
+	let passed = 0;
+	const inside = spine.filter((p, i) => {
+		if (i) passed += Math.hypot(p.x - spine[i - 1].x, p.y - spine[i - 1].y);
+		return passed > from * total && passed < to * total;
+	});
+	return [along(spine, from), ...inside, along(spine, to)];
+}
+
+/** Moves the letters of one line apart, or together, without changing their size. */
+function spaced(line: PlacedLetter[], spacing: number): PlacedLetter[] {
+	if (!spacing || line.length < 2) return line;
+	const gap = spacing * Math.max(...line.map((p) => p.height));
+	let [dx, dy] = [0, 0];
+	const moved = line.map((p, i) => {
+		if (i) {
+			const [x, y] = [p.x - line[i - 1].x, p.y - line[i - 1].y];
+			const length = Math.hypot(x, y) || 1;
+			dx += (x / length) * gap;
+			dy += (y / length) * gap;
+		}
+		return { ...p, x: p.x + dx, y: p.y + dy };
+	});
+	return moved.map((p) => ({ ...p, x: p.x - dx / 2, y: p.y - dy / 2 }));
+}
+
+/**
+ * Sets each line on its share of the spine, side by side in the room there is, with
+ * letters of one size. Lines follow each other downwards, stacked ones to the right.
+ */
+function inLines(
+	lines: Letter[][],
+	spine: SfxSpinePoint[],
+	spacing: number,
+	share: (letter: Letter) => number,
+	place: (letters: Letter[], spine: SfxSpinePoint[]) => PlacedLetter[],
+	stackTilt?: number
+): PlacedLetter[][] {
+	const lengths = lines.map((line) => line.reduce((sum, l) => sum + share(l), 0));
+	const longest = Math.max(...lengths);
+	const narrow = spine.map((p) => ({ ...p, size: p.size / lines.length }));
+	const set = lines.map((line, i) =>
+		spaced(place(line, middlePart(narrow, lengths[i] / longest)), spacing)
+	);
+	const thick = (p: PlacedLetter) => (stackTilt === undefined ? p.height : p.width);
+	const pitch = LINE_PITCH * Math.max(...set.flat().map(thick));
+	return set.map((line, i) => {
+		const shift = (i - (lines.length - 1) / 2) * pitch;
+		return line.map((p) => {
+			const angle = stackTilt ?? p.angle + Math.PI / 2;
+			return { ...p, x: p.x + shift * Math.cos(angle), y: p.y + shift * Math.sin(angle) };
+		});
+	});
+}
+
+const stackShare = ({ char }: Letter) => (char === ' ' ? 0.4 : SMALL.test(char) ? 0.5 : 1);
+
 /** One letter below the other, each upright apart from the original's lean. */
 function stacked(letters: Letter[], spine: SfxSpinePoint[], tilt: number): PlacedLetter[] {
-	const shares = letters.map((l) => (l.char === ' ' ? 0.4 : SMALL.test(l.char) ? 0.5 : 1));
+	const shares = letters.map(stackShare);
 	return cells(spine, shares).map(({ spot, length }, i) => {
 		const { char, ratio } = letters[i];
 		let height = (length / shares[i]) * GAP;
 		let width = Math.min(spot.size, ratio * height * MOST_STRETCH);
 		if (width < 0.75 * ratio * height) height = width / (0.75 * ratio);
-		return { char, x: spot.x, y: spot.y, width, height, angle: tilt };
+		return { char, ratio, x: spot.x, y: spot.y, width, height, angle: tilt };
 	});
 }
 
@@ -109,66 +170,75 @@ function running(letters: Letter[], spine: SfxSpinePoint[]): PlacedLetter[] {
 		const { char, ratio } = letters[i];
 		const height = Math.min(spot.size, (length / ratio) * MOST_STRETCH);
 		const width = Math.min(length * GAP, ratio * height * MOST_STRETCH);
-		return { char, x: spot.x, y: spot.y, width, height, angle: spot.angle };
+		return { char, ratio, x: spot.x, y: spot.y, width, height, angle: spot.angle };
 	});
 }
 
-/** The word level across the middle of a line that runs down. */
-function across(letters: Letter[], spine: SfxSpinePoint[], tilt: number): PlacedLetter[] {
+/** A level line across the middle of one that runs down. */
+function across(spine: SfxSpinePoint[], tilt: number): SfxSpinePoint[] {
 	const middle = along(spine, 0.5);
 	const half = (Math.max(...spine.map((p) => p.size)) * ACROSS) / 2;
 	const height = spineLength(spine);
-	const ends = [-1, 1].map((side) => ({
+	return [-1, 1].map((side) => ({
 		x: middle.x + side * half * Math.cos(tilt),
 		y: middle.y + side * half * Math.sin(tilt),
 		size: height
 	}));
-	return running(letters, ends);
 }
 
 /** How large the letters read: the size of an unstretched letter in the same place. */
-function legibleSize(placed: PlacedLetter[], letters: Letter[]): number {
+function legibleSize(placed: PlacedLetter[]): number {
 	const sizes = placed
-		.map((p, i) => Math.min(p.height, p.width / letters[i].ratio))
-		.filter((_, i) => letters[i].char !== ' ')
+		.filter((p) => p.char !== ' ')
+		.map((p) => Math.min(p.height, p.width / p.ratio))
 		.sort((a, b) => a - b);
 	return sizes[Math.floor(sizes.length / 2)] ?? 0;
 }
 
-export function layoutSfx(letters: Letter[], style: SfxStyle, seed: number): PlacedLetter[] {
-	if (letters.length === 0 || style.spine.length < 2) return [];
+/** Places the letters of every line, in reading order. */
+export function layoutSfx(lines: Letter[][], style: SfxStyle, seed: number): PlacedLetter[] {
+	lines = lines.filter((line) => line.length > 0);
+	if (lines.length === 0 || style.spine.length < 2) return [];
 	const spine = scaledSpine(style.spine, style.scale ?? 1);
 	const tilt = (style.tilt * Math.PI) / 180;
 
-	let placed: PlacedLetter[];
+	const spacing = style.spacing ?? 0;
+	const ratio = (letter: Letter) => letter.ratio;
+	const ways = {
+		stacked: () =>
+			inLines(lines, spine, spacing, stackShare, (l, s) => stacked(l, s, tilt), tilt),
+		across: () => inLines(lines, across(spine, tilt), spacing, ratio, running),
+		rotated: () => inLines(lines, spine, spacing, ratio, running)
+	};
+
+	let placed: PlacedLetter[][];
 	let upright = false; // stacked letters stay upright when the word is bent
 	if (!style.vertical) {
-		placed = running(letters, spine);
+		placed = ways.rotated();
 	} else if (style.arrange && style.arrange !== 'auto') {
-		if (style.arrange === 'rotated') placed = running(letters, spine);
-		else placed = (style.arrange === 'across' ? across : stacked)(letters, spine, tilt);
+		placed = ways[style.arrange]();
 		upright = style.arrange === 'stacked';
 	} else {
 		// Level words read best, turned ones and tall stacks worst, so size alone
 		// doesn't decide.
 		const options = [
-			{ placed: stacked(letters, spine, tilt), ease: Math.min(1, 5 / letters.length) },
-			{ placed: across(letters, spine, tilt), ease: 1.2 },
-			{ placed: running(letters, spine), ease: 0.7 }
+			{ placed: ways.stacked(), ease: Math.min(1, 5 / Math.max(...lines.map((l) => l.length))) },
+			{ placed: ways.across(), ease: 1.2 },
+			{ placed: ways.rotated(), ease: 0.7 }
 		];
-		const worth = (o: (typeof options)[number]) => legibleSize(o.placed, letters) * o.ease;
+		const worth = (o: (typeof options)[number]) => legibleSize(o.placed.flat()) * o.ease;
 		const best = options.reduce((best, o) => (worth(o) > worth(best) ? o : best));
 		placed = best.placed;
 		upright = best === options[0];
 	}
 
-	placed = bent(placed, style.curve ?? 0, upright);
-	placed = turned(placed, ((style.turn ?? 0) * Math.PI) / 180);
+	const bow = bent(placed, style.curve ?? 0, upright);
+	const word = turned(bow, ((style.turn ?? 0) * Math.PI) / 180);
 
 	// A little unevenness, as in anything lettered by hand.
 	const random = seeded(seed);
 	const loose = 0.35 + 0.65 * style.roughness;
-	return placed.map((p) => ({
+	return word.map((p) => ({
 		...p,
 		angle: p.angle + (random() - 0.5) * 0.14 * loose,
 		height: p.height * (1 - random() * 0.1 * loose)
@@ -183,9 +253,14 @@ function middleOf(points: { x: number; y: number }[]) {
 }
 
 /** Bows the word into an arc around its middle. */
-function bent(placed: PlacedLetter[], curve: number, upright: boolean): PlacedLetter[] {
-	const [first, last] = [placed[0], placed[placed.length - 1]];
-	const length = Math.hypot(last.x - first.x, last.y - first.y);
+function bent(lines: PlacedLetter[][], curve: number, upright: boolean): PlacedLetter[] {
+	const placed = lines.flat();
+	const ends = lines.map((line) => ({ first: line[0], last: line[line.length - 1] }));
+	const lengthOf = ({ first, last }: (typeof ends)[number]) =>
+		Math.hypot(last.x - first.x, last.y - first.y);
+	const longest = ends.reduce((a, b) => (lengthOf(b) > lengthOf(a) ? b : a));
+	const { first, last } = longest;
+	const length = lengthOf(longest);
 	if (!curve || length === 0) return placed;
 	const [ux, uy] = [(last.x - first.x) / length, (last.y - first.y) / length];
 	const middle = middleOf(placed);

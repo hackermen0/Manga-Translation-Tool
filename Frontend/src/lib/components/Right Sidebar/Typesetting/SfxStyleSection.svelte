@@ -138,6 +138,8 @@
 		{#if sfx}
 			{#if !bubble.en_text?.trim()}
 				<p class="text-xs text-amber-600">Type the English sound above to see it on the page.</p>
+			{:else}
+				<p class="text-xs text-gray-500">Press Enter in the text above to start a new line.</p>
 			{/if}
 			{@render choices('Fill', FILLS, currentFill(sfx), (fill) => choose(withFill(sfx, fill)))}
 			{#if sfx.fill === 'tone'}
@@ -175,6 +177,13 @@
 				[0.4, 2.5, 0.05],
 				`${Math.round(100 * (sfx.scale ?? 1))}%`,
 				(v) => ({ scale: v })
+			)}
+			{@render slider(
+				'Letter spacing',
+				sfx.spacing ?? 0,
+				[-0.2, 1.5, 0.05],
+				`${Math.round(100 * (sfx.spacing ?? 0))}%`,
+				(v) => ({ spacing: v })
 			)}
 			{@render slider('Tilt', sfx.turn ?? 0, [-90, 90, 1], `${sfx.turn ?? 0}°`, (v) => ({
 				turn: v
