@@ -40,7 +40,7 @@ Finds the speech bubbles on a manga page and returns the exact shape of each one
 | File | Use |
 |---|---|
 | `manga-speech-bubble-segmentation.pt` | Ultralytics YOLO, for Python and further training |
-| `manga-speech-bubble-segmentation.onnx` | ONNX Runtime; input 1 × 3 × 1024 × 1024 |
+| `manga-speech-bubble-segmentation.onnx` | ONNX Runtime; input 1 × 3 × height × width, both divisible by 32, with the longer side at 1024 |
 
 ## Use it
 

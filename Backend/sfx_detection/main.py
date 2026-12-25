@@ -8,16 +8,16 @@ from PIL import Image
 from fastapi import FastAPI, File, UploadFile, Query, HTTPException
 from fastapi.responses import StreamingResponse, HTMLResponse
 from fastapi.middleware.cors import CORSMiddleware
-from ultralytics import YOLO
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 if str(BACKEND_DIR) not in sys.path:
     sys.path.append(str(BACKEND_DIR))
 
 from sfx_detection.masker import extract_sfx_mask_and_contours
+from yolo import Yolo
 
-bubble_model = YOLO(str(BACKEND_DIR / "models" / "speech_bubble_detector.pt"))
-text_model = YOLO(str(BACKEND_DIR / "models" / "text_detector.onnx"), task="detect")
+bubble_model = Yolo(BACKEND_DIR / "models" / "speech_bubble_detector.onnx")
+text_model = Yolo(BACKEND_DIR / "models" / "text_detector.onnx")
 
 app = FastAPI(
     title="SFX Detection Service",
@@ -53,50 +53,34 @@ async def detect_sfx(
         
         # 1. Run speech bubble detector (instance segmentation)
         # Use low conf threshold (0.2) to capture speech bubbles reliably
-        bubble_results = bubble_model.predict(source=image_bgr, conf=0.2, verbose=False)[0]
+        bubble_masks_found = bubble_model.find(image_bgr, size=1024, conf=0.2).masks
         
         # 2. Build a combined speech bubble binary mask
         combined_mask = np.zeros((h, w), dtype=np.uint8)
-        if bubble_results.masks is not None:
-            for mask in bubble_results.masks.data:
-                mask_np = mask.cpu().numpy()
-                mask_resized = cv2.resize(
-                    mask_np, (w, h), interpolation=cv2.INTER_LINEAR
-                )
-                binary_mask = (mask_resized > 0.1).astype(np.uint8) * 255
-                
-                # Apply morphological operations to ensure the text boundary is fully covered
-                kernel = np.ones((5, 5), np.uint8)
-                binary_mask = cv2.morphologyEx(binary_mask, cv2.MORPH_CLOSE, kernel)
-                binary_mask = cv2.dilate(binary_mask, kernel, iterations=2)
-                
-                combined_mask = cv2.bitwise_or(combined_mask, binary_mask)
+        for mask in bubble_masks_found:
+            mask_resized = cv2.resize(mask, (w, h), interpolation=cv2.INTER_LINEAR)
+            binary_mask = (mask_resized > 0.1).astype(np.uint8) * 255
+
+            # Apply morphological operations to ensure the text boundary is fully covered
+            kernel = np.ones((5, 5), np.uint8)
+            binary_mask = cv2.morphologyEx(binary_mask, cv2.MORPH_CLOSE, kernel)
+            binary_mask = cv2.dilate(binary_mask, kernel, iterations=2)
+
+            combined_mask = cv2.bitwise_or(combined_mask, binary_mask)
         
         # 3. Mask out the speech bubble areas on a copy of the original image
         masked_image = image_bgr.copy()
         masked_image[combined_mask > 0] = [255, 255, 255] # Paint white over bubbles to remove speech text
         
         # 4. Run the text detector (model.onnx renamed to text_detector.onnx) on the masked image
-        text_results = text_model.predict(source=masked_image, conf=conf, verbose=False)[0]
+        yolo_boxes = text_model.find(masked_image, size=640, conf=conf).boxes.tolist()
         
         # Extract speech bubble masks for the geometry subtraction step
         bubble_masks = []
-        if bubble_results.masks is not None:
-            for mask in bubble_results.masks.data:
-                mask_np = mask.cpu().numpy()
-                mask_resized = cv2.resize(
-                    mask_np, (w, h), interpolation=cv2.INTER_LINEAR
-                )
-                binary_mask = (mask_resized > 0.1).astype(np.uint8) * 255
-                bubble_masks.append(binary_mask)
-                
-        # Extract raw text bounding boxes
-        yolo_boxes = []
-        if text_results.boxes is not None:
-            for box in text_results.boxes:
-                x1, y1, x2, y2 = box.xyxy[0].cpu().numpy().astype(float)
-                yolo_boxes.append([x1, y1, x2, y2])
-                
+        for mask in bubble_masks_found:
+            mask_resized = cv2.resize(mask, (w, h), interpolation=cv2.INTER_LINEAR)
+            bubble_masks.append((mask_resized > 0.1).astype(np.uint8) * 255)
+
         # Run local binarization & noise-filtering pipeline
         mask_res = extract_sfx_mask_and_contours(
             image_bgr=image_bgr,

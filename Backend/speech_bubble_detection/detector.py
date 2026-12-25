@@ -1,19 +1,16 @@
-import os
 import cv2
 import numpy as np
-from ultralytics import YOLO
+
+from yolo import Yolo
 
 
 class SpeechBubbleDetector:
     def __init__(self, model_path: str):
         """
-        Initializes the YOLOv8 instance segmentation model.
+        Opens the YOLOv8 segmentation model, exported to ONNX.
         """
-        if not os.path.exists(model_path):
-            raise FileNotFoundError(f"Model weights not found at: {model_path}")
-
         print(f"Initializing Production Speech Bubble Detector from {model_path}...")
-        self.model = YOLO(model_path)
+        self.model = Yolo(model_path)
 
     def process_page(
         self,
@@ -44,65 +41,58 @@ class SpeechBubbleDetector:
 
         h, w = image.shape[:2]
 
-        results = self.model.predict(
-            source=image, imgsz=imgsz, conf=conf, verbose=False
-        )[0]
+        found = self.model.find(image, size=imgsz, conf=conf)
 
         combined_mask = np.zeros((h, w), dtype=np.uint8)
         bubble_list = []
         bubble_boxes = []
 
-        if results.masks is not None:
-            for i, (mask, box) in enumerate(zip(results.masks.data, results.boxes)):
+        for i, (mask, box) in enumerate(zip(found.masks, found.boxes)):
+            mask_resized = cv2.resize(mask, (w, h), interpolation=cv2.INTER_LINEAR)
 
-                mask_np = mask.cpu().numpy()
-                mask_resized = cv2.resize(
-                    mask_np, (w, h), interpolation=cv2.INTER_LINEAR
-                )
+            binary_mask = (mask_resized > 0.1).astype(np.uint8) * 255
 
-                binary_mask = (mask_resized > 0.1).astype(np.uint8) * 255
+            kernel = np.ones((5, 5), np.uint8)
+            binary_mask = cv2.morphologyEx(binary_mask, cv2.MORPH_CLOSE, kernel)
 
-                kernel = np.ones((5, 5), np.uint8)
-                binary_mask = cv2.morphologyEx(binary_mask, cv2.MORPH_CLOSE, kernel)
+            binary_mask = cv2.dilate(binary_mask, kernel, iterations=1)
+            binary_mask = cv2.erode(binary_mask, kernel, iterations=border_erosion)
 
-                binary_mask = cv2.dilate(binary_mask, kernel, iterations=1)
-                binary_mask = cv2.erode(binary_mask, kernel, iterations=border_erosion)
+            contours, _ = cv2.findContours(
+                binary_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
+            )
+            points = []
+            if contours:
+                largest_contour = max(contours, key=cv2.contourArea)
 
-                contours, _ = cv2.findContours(
-                    binary_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
-                )
-                points = []
-                if contours:
-                    largest_contour = max(contours, key=cv2.contourArea)
+                epsilon = 0.005 * cv2.arcLength(largest_contour, True)
+                approx_polygon = cv2.approxPolyDP(largest_contour, epsilon, True)
 
-                    epsilon = 0.005 * cv2.arcLength(largest_contour, True)
-                    approx_polygon = cv2.approxPolyDP(largest_contour, epsilon, True)
+                points = [
+                    {"x": float(pt[0][0]), "y": float(pt[0][1])}
+                    for pt in approx_polygon
+                ]
+            # ------------------------------------------------------------
 
-                    points = [
-                        {"x": float(pt[0][0]), "y": float(pt[0][1])}
-                        for pt in approx_polygon
-                    ]
-                # ------------------------------------------------------------
+            x1, y1, x2, y2 = box.astype(int)
+            bubble_boxes.append((x1, y1, x2, y2))
 
-                x1, y1, x2, y2 = box.xyxy[0].cpu().numpy().astype(int)
-                bubble_boxes.append((x1, y1, x2, y2))
+            combined_mask = cv2.bitwise_or(combined_mask, binary_mask)
 
-                combined_mask = cv2.bitwise_or(combined_mask, binary_mask)
-
-                bubble_list.append(
-                    {
-                        "bubble_id": i + 1,
-                        "bbox": {
-                            "x1": int(x1),
-                            "y1": int(y1),
-                            "x2": int(x2),
-                            "y2": int(y2),
-                        },
-                        "points": points,
-                        "mask": binary_mask,
-                        "area_px": int(np.sum(binary_mask > 0)),
-                    }
-                )
+            bubble_list.append(
+                {
+                    "bubble_id": i + 1,
+                    "bbox": {
+                        "x1": int(x1),
+                        "y1": int(y1),
+                        "x2": int(x2),
+                        "y2": int(y2),
+                    },
+                    "points": points,
+                    "mask": binary_mask,
+                    "area_px": int(np.sum(binary_mask > 0)),
+                }
+            )
 
         annotated_image = image.copy()
         overlay = image.copy()

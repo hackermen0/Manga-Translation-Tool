@@ -12,6 +12,6 @@ WORKSPACES_DIR.mkdir(parents=True, exist_ok=True)
 
 # Fetch missing weights with `python Backend/download_models.py`.
 MODELS_DIR = Path(DATA_DIR or BACKEND_DIR) / "models"
-SPEECH_BUBBLE_DETECTOR_WEIGHTS = MODELS_DIR / "speech_bubble_detector.pt"
+SPEECH_BUBBLE_DETECTOR_WEIGHTS = MODELS_DIR / "speech_bubble_detector.onnx"
 TEXT_DETECTOR_WEIGHTS = MODELS_DIR / "text_detector.onnx"
 LAMA_WEIGHTS = MODELS_DIR / "lama_manga_dynamic.onnx"

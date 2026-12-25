@@ -34,7 +34,7 @@ def main() -> None:
     shutil.copytree(PAGE, output, dirs_exist_ok=True)
     weights = output / f"{NAME}.pt"
     clean(SOURCE, weights)
-    YOLO(weights).export(format="onnx", imgsz=1024, simplify=False, device="cpu")
+    YOLO(weights).export(format="onnx", imgsz=1024, dynamic=True, simplify=False, device="cpu")
     for file in (weights, weights.with_suffix(".onnx")):
         data = file.read_bytes()
         for trace in (b"/kaggle/", b"gamingartist", b"Users\\", b"/home/"):

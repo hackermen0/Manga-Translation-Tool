@@ -19,7 +19,7 @@ from inpainting.cleaner import HybridMangaCleaner
 from ocr.processor import MangaOCRProcessor
 
 def _get_detector_class():
-    # Imported on demand: YOLO is slow to load and unused with --metadata.
+    # Imported on demand: the model is not needed with --metadata.
     from speech_bubble_detection.detector import SpeechBubbleDetector
 
     return SpeechBubbleDetector
@@ -483,7 +483,7 @@ def _build_arg_parser():
     parser.add_argument("--image", required=True, help="Path to input manga page image")
     parser.add_argument(
         "--detector-model",
-        default=str(BACKEND_ROOT / "models" / "speech_bubble_detector.pt"),
+        default=str(BACKEND_ROOT / "models" / "speech_bubble_detector.onnx"),
         help="Path to speech bubble detector weights",
     )
     parser.add_argument(

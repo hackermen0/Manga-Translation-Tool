@@ -101,7 +101,7 @@ cd Frontend
 npm run dev
 ```
 
-Open <http://localhost:5173> and choose **New workspace** to add your pages, or pick up a saved one. MangaOCR downloads its own model the first time you run OCR.
+Open <http://localhost:5173> and choose **New workspace** to add your pages, or pick up a saved one.
 
 ### Translation settings
 
@@ -148,18 +148,21 @@ python -m inpainting.pipeline --image page.jpg --inpaint-model none
 python pipeline.py --image page.jpg --inpaint-model none --output-dir output
 ```
 
-`--conf` sets the detection threshold (default 0.2) and `--border-erosion` controls how far the fill stays from the bubble outline (default 2). To use Stable Diffusion for textured bubbles, install `diffusers` and pass a model ID to `--inpaint-model`.
+`--conf` sets the detection threshold (default 0.2) and `--border-erosion` controls how far the fill stays from the bubble outline (default 2). To use Stable Diffusion for textured bubbles, install `diffusers`, `torch` and `transformers`, and pass a model ID to `--inpaint-model`.
 </details>
 
 ### Model weights
 
 | File in `Backend/models/` | Purpose | Source |
 |---|---|---|
-| `speech_bubble_detector.pt` | Bubble segmentation | Trained for this project |
+| `speech_bubble_detector.onnx` | Bubble segmentation | [Trained for this project](https://huggingface.co/bubblewright/manga-speech-bubble-segmentation) |
 | `text_detector.onnx` | Text in artwork | [deepghs/AnimeText_yolo](https://huggingface.co/deepghs/AnimeText_yolo) (YOLO12m) |
 | `lama_manga_dynamic.onnx` | Redrawing artwork behind lettering | [ogkalu/lama-manga-onnx-dynamic](https://huggingface.co/ogkalu/lama-manga-onnx-dynamic) |
+| `manga_ocr_*` (3 files) | Reading Japanese text | [kha-white/manga-ocr-base](https://huggingface.co/kha-white/manga-ocr-base), converted with `huggingface/build_reader.py` |
 
 `python Backend/download_models.py --check` verifies the files against their expected checksums.
+
+All models run with ONNX Runtime, so PyTorch is not needed. To use an NVIDIA graphics card, install `onnxruntime-gpu` instead of `onnxruntime`.
 
 ## Tests
 

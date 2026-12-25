@@ -10,7 +10,7 @@ import cv2
 from .cleaner import HybridMangaCleaner
 
 def _get_detector_class():
-    # Imported on demand: YOLO is slow to load and unused with --metadata.
+    # Imported on demand: the model is not needed with --metadata.
     from speech_bubble_detection.detector import SpeechBubbleDetector
 
     return SpeechBubbleDetector
@@ -200,7 +200,7 @@ def _build_arg_parser():
     parser.add_argument(
         "--detector-model",
         default=str(
-            Path(__file__).resolve().parents[1] / "models" / "speech_bubble_detector.pt"
+            Path(__file__).resolve().parents[1] / "models" / "speech_bubble_detector.onnx"
         ),
         help="Path to speech bubble detector weights",
     )

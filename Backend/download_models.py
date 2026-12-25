@@ -19,17 +19,25 @@ from collections.abc import Callable
 from pathlib import Path
 
 MODELS_DIR = Path(os.environ.get("BUBBLEWRIGHT_DATA_DIR") or Path(__file__).parent).resolve() / "models"
-# The commit that added both files, so the links keep working if they move.
+# All links name an exact version, so they keep working if a file changes or moves.
 REPOSITORY_URL = (
     "https://raw.githubusercontent.com/hackermen0/Bubblewright/"
     "d65395422fa338839982d1d6eefc406f886ce3fe/Backend/models"
 )
+BUBBLES_URL = (
+    "https://huggingface.co/bubblewright/manga-speech-bubble-segmentation/resolve/"
+    "61bfef4a0c3cc438793dcfcaeaa5297ccc851ff8"
+)
+READER_URL = (
+    "https://huggingface.co/bubblewright/manga-ocr-onnx/resolve/"
+    "5f4c82c8cca9abed01f415c0f7638371c93e29d2"
+)
 
 MODELS = {
-    # YOLOv8m-seg fine-tuned for this project.
-    "speech_bubble_detector.pt": {
-        "url": f"{REPOSITORY_URL}/speech_bubble_detector.pt",
-        "sha256": "c541b6ce32f6db00f63ac00c99588c008da59fa5d7219ee4ef9b233a23643a6f",
+    # YOLOv8m-seg fine-tuned for this project; made with huggingface/build.py.
+    "speech_bubble_detector.onnx": {
+        "url": f"{BUBBLES_URL}/manga-speech-bubble-segmentation.onnx",
+        "sha256": "d1a12131690595b623478b783d7cfc9e3b3bf4269568aed4afe32e748cccd636",
     },
     # YOLO12m from deepghs/AnimeText_yolo (GPL-3.0), mirrored because the
     # original repository requires a Hugging Face login.
@@ -42,6 +50,19 @@ MODELS = {
         "url": "https://huggingface.co/ogkalu/lama-manga-onnx-dynamic/resolve/"
         "ee4ed4a8447b6730fc41d34f90876b6c48af925a/lama-manga-dynamic.onnx",
         "sha256": "de31ffa5ba26916b8ea35319f6c12151ff9654d4261bccf0583a69bb095315f9",
+    },
+    # MangaOCR by kha-white (Apache-2.0); converted with huggingface/build_reader.py.
+    "manga_ocr_encoder.onnx": {
+        "url": f"{READER_URL}/manga_ocr_encoder.onnx",
+        "sha256": "509104d3c94580421c9f314edc5b3cfac6cf5d12be702ec29d70450927d21d61",
+    },
+    "manga_ocr_decoder.onnx": {
+        "url": f"{READER_URL}/manga_ocr_decoder.onnx",
+        "sha256": "3bfd226a3d1fc1ac01d6f7ce9ea230b38c3dad7c198982f4118b64fb373fcbf3",
+    },
+    "manga_ocr_vocab.txt": {
+        "url": f"{READER_URL}/manga_ocr_vocab.txt",
+        "sha256": "344fbb6b8bf18c57839e924e2c9365434697e0227fac00b88bb4899b78aa594d",
     },
 }
 

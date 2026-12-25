@@ -4,20 +4,17 @@ from typing import Any
 
 from PIL import Image
 
-try:
-    from manga_ocr import MangaOcr
-except ImportError:
-    MangaOcr = None
+from download_models import MODELS_DIR
+
+from .reader import JapaneseReader
+
+READER_FILES = ("manga_ocr_encoder.onnx", "manga_ocr_decoder.onnx", "manga_ocr_vocab.txt")
 
 
 class MangaOCRProcessor:
-    def __init__(self):
-        if MangaOcr is None:
-            raise ImportError(
-                "manga_ocr is required to use MangaOCRProcessor. Install the 'manga-ocr' package first."
-            )
-
-        self.mocr = MangaOcr()
+    def __init__(self, files: list[str] | None = None):
+        """`files` are the model's encoder, decoder and vocabulary."""
+        self.read = JapaneseReader(*(files or [MODELS_DIR / name for name in READER_FILES]))
 
     def extract_page_text(self, image: Image.Image, bubble_id: int):
         """
@@ -29,7 +26,7 @@ class MangaOCRProcessor:
             Dictionary containing the bubble id and OCR text.
         """
 
-        original_text = self.mocr(image)
+        original_text = self.read(image)
 
         return {"bubble_id": bubble_id, "original_text": original_text}
 

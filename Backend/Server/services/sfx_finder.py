@@ -16,19 +16,12 @@ def find_sfx(image: np.ndarray, bubble_masks: list[np.ndarray]) -> list[list[dic
     for mask in bubble_masks:
         masked_image[mask > 0] = [255, 255, 255]
 
-    result = dependencies.get_text_detector().predict(
-        source=masked_image, conf=0.25, verbose=False
-    )[0]
-    text_boxes = []
-    if result.boxes is not None:
-        text_boxes = [
-            box.xyxy[0].cpu().numpy().astype(float).tolist() for box in result.boxes
-        ]
+    found = dependencies.get_text_detector().find(masked_image, size=640, conf=0.25)
 
     sfx = extract_sfx_mask_and_contours(
         image_bgr=image,
         speech_bubble_masks=bubble_masks,
-        yolo_boxes=text_boxes,
+        yolo_boxes=found.boxes.tolist(),
         padding=8,
         block_size=11,
         C=2,

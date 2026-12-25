@@ -9,7 +9,7 @@ import argparse
 import json
 from pathlib import Path
 
-from manga_ocr import MangaOcr
+from ocr.processor import MangaOCRProcessor
 from PIL import Image
 
 
@@ -25,7 +25,7 @@ def main():
 
     bubbles = json.loads(args.metadata.read_text(encoding="utf-8"))
     page = Image.open(args.image)
-    ocr = MangaOcr()
+    ocr = MangaOCRProcessor().read
 
     for bubble in bubbles:
         box = bubble["bbox"]

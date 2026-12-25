@@ -20,7 +20,7 @@ def _build_arg_parser():
     parser.add_argument(
         "--detector-model",
         default=str(
-            Path(__file__).resolve().parents[1] / "models" / "speech_bubble_detector.pt"
+            Path(__file__).resolve().parents[1] / "models" / "speech_bubble_detector.onnx"
         ),
         help="Path to the speech bubble detector weights",
     )
