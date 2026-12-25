@@ -95,7 +95,7 @@
 			<div>
 				<button
 					onclick={toggleEdit}
-					class={`rounded-full p-1 transition-all ${edit ? 'bg-accent/20 text-accent' : 'text-muted hover:text-ink'}`}
+					class={`rounded-full p-1 transition-all ${edit ? 'bg-accent/20 text-accent-ink' : 'text-muted hover:text-ink'}`}
 				>
 					<Pencil class="h-4 w-4" />
 				</button>
@@ -119,7 +119,7 @@
 			class="transition-transform hover:scale-[1.01] active:scale-[0.99]"
 		>
 			<div
-				class="border-primary-border hover:bg-accent/5 hover:text-accent hover:border-accent flex w-full flex-row justify-center rounded-lg border-1 border-dashed p-3 text-sm text-muted"
+				class="border-primary-border hover:bg-accent/5 hover:text-accent-ink hover:border-accent flex w-full flex-row justify-center rounded-lg border-1 border-dashed p-3 text-sm text-muted"
 			>
 				<Plus />
 			</div>

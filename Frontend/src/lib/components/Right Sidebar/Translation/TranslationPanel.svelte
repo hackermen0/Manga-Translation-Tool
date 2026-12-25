@@ -107,7 +107,7 @@
 	<div
 		class="border-primary-border ring-accent flex h-auto flex-col items-center justify-center gap-6 rounded-lg border-2 bg-surface p-6 text-center ring-1"
 	>
-		<div class="bg-accent/10 text-accent flex h-16 w-16 items-center justify-center rounded-full">
+		<div class="bg-accent/10 text-accent-ink flex h-16 w-16 items-center justify-center rounded-full">
 			<ScanText class="h-8 w-8" />
 		</div>
 		<div class="flex flex-col gap-2">
@@ -137,7 +137,7 @@
 		<div class="flex flex-col gap-6">
 			<div class="flex flex-row items-center justify-between">
 				<div class="ml-1 flex flex-row items-center gap-4">
-					<Languages class="text-accent h-5 w-5" />
+					<Languages class="text-accent-ink h-5 w-5" />
 					<p class="font-semibold text-ink">Translation Panel</p>
 				</div>
 				<div class="flex flex-row gap-2">
@@ -163,16 +163,16 @@
 			<div class="flex w-full flex-col gap-3">
 				<Button
 					variant="ghost"
-					class="border-primary-border hover:border-accent hover:text-accent hover:bg-accent/5 flex w-full flex-row gap-3 border-2"
+					class="border-primary-border hover:border-accent hover:text-accent-ink hover:bg-accent/5 flex w-full flex-row gap-3 border-2"
 					onclick={handleAutoDetect}
 					disabled={isBusy || totalBubbles === 0}
 				>
 					{#if editorState.isOcrProcessing}
-						<Loader2 class="text-accent h-4 w-4 animate-spin" />
-						<p class="text-accent">Running OCR...</p>
+						<Loader2 class="text-accent-ink h-4 w-4 animate-spin" />
+						<p class="text-accent-ink">Running OCR...</p>
 					{:else if editorState.isTranslating}
-						<Loader2 class="text-accent h-4 w-4 animate-spin" />
-						<p class="text-accent">Translating...</p>
+						<Loader2 class="text-accent-ink h-4 w-4 animate-spin" />
+						<p class="text-accent-ink">Translating...</p>
 					{:else}
 						<Scan class="h-4 w-4" />
 						<p>Auto-Detect Text</p>

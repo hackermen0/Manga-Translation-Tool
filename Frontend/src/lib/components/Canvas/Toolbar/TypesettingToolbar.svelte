@@ -138,7 +138,7 @@
 		<div class="bg-surface px-3 py-2 rounded-xl shadow-2xl border border-line flex flex-row items-center gap-2">
 			<button 
 				onclick={() => editorState.setTypesettingTool('select')}
-				class="p-2 rounded-lg transition-colors {editorState.activeTypesettingTool === 'select' ? 'bg-accent/15 text-accent' : 'text-muted hover:bg-well hover:text-strong'}"
+				class="p-2 rounded-lg transition-colors {editorState.activeTypesettingTool === 'select' ? 'bg-accent/15 text-accent-ink' : 'text-muted hover:bg-well hover:text-strong'}"
 				title="Select Bubble"
 			>
 				<MousePointer2 class="w-5 h-5" />
@@ -146,7 +146,7 @@
 
 			<button 
 				onclick={() => editorState.setTypesettingTool('drag')}
-				class="p-2 rounded-lg transition-colors {editorState.activeTypesettingTool === 'drag' ? 'bg-accent/15 text-accent' : 'text-muted hover:bg-well hover:text-strong'}"
+				class="p-2 rounded-lg transition-colors {editorState.activeTypesettingTool === 'drag' ? 'bg-accent/15 text-accent-ink' : 'text-muted hover:bg-well hover:text-strong'}"
 				title="Move Text Position"
 			>
 				<Move class="w-5 h-5" />
@@ -154,7 +154,7 @@
 
 			<button 
 				onclick={() => editorState.setTypesettingTool('text')}
-				class="p-2 rounded-lg transition-colors {editorState.activeTypesettingTool === 'text' ? 'bg-accent/15 text-accent' : 'text-muted hover:bg-well hover:text-strong'}"
+				class="p-2 rounded-lg transition-colors {editorState.activeTypesettingTool === 'text' ? 'bg-accent/15 text-accent-ink' : 'text-muted hover:bg-well hover:text-strong'}"
 				title="Add Text Box"
 			>
 				<Type class="w-5 h-5" />
@@ -162,7 +162,7 @@
 
 			<button 
 				onclick={() => editorState.setTypesettingTool('edit')}
-				class="p-2 rounded-lg transition-colors {editorState.activeTypesettingTool === 'edit' ? 'bg-accent/15 text-accent' : 'text-muted hover:bg-well hover:text-strong'}"
+				class="p-2 rounded-lg transition-colors {editorState.activeTypesettingTool === 'edit' ? 'bg-accent/15 text-accent-ink' : 'text-muted hover:bg-well hover:text-strong'}"
 				title="Edit Bubble Outline"
 			>
 				<Pencil class="w-5 h-5" />
@@ -180,7 +180,7 @@
 
 			<button 
 				onclick={handleStartSplit}
-				class="p-2 rounded-lg transition-colors flex items-center gap-2 {isSplitting ? 'bg-accent/15 text-accent' : 'text-muted hover:bg-well hover:text-strong'}"
+				class="p-2 rounded-lg transition-colors flex items-center gap-2 {isSplitting ? 'bg-accent/15 text-accent-ink' : 'text-muted hover:bg-well hover:text-strong'}"
 				title="Split Selected Bubble"
 				disabled={!activeBubble}
 			>

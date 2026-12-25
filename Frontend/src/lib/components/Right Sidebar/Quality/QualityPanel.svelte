@@ -31,7 +31,7 @@
 		<!-- Header -->
 		<div class="flex flex-row items-center justify-between">
 			<div class="ml-1 flex flex-row items-center gap-4">
-				<CheckCircle class="text-accent h-5 w-5" />
+				<CheckCircle class="text-accent-ink h-5 w-5" />
 				<p class="font-semibold text-ink">Quality Control</p>
 			</div>
 		</div>
@@ -64,7 +64,7 @@
 			<div class="flex flex-col gap-2 px-1">
 				<div class="flex items-center justify-between">
 					<p class="text-sm font-semibold text-ink">Blend Opacity</p>
-					<span class="text-accent text-sm font-bold">{editorState.qcBlendValue}%</span>
+					<span class="text-accent-ink text-sm font-bold">{editorState.qcBlendValue}%</span>
 				</div>
 				<div class="flex items-center gap-3">
 					<span class="text-xs text-faint font-medium select-none">Original</span>
@@ -82,7 +82,7 @@
 			<div class="flex flex-col gap-2 px-1">
 				<div class="flex items-center justify-between">
 					<p class="text-sm font-semibold text-ink">Split Position</p>
-					<span class="text-accent text-sm font-bold">{Math.round(editorState.qcSplitPercentage)}%</span>
+					<span class="text-accent-ink text-sm font-bold">{Math.round(editorState.qcSplitPercentage)}%</span>
 				</div>
 				<div class="flex items-center gap-3">
 					<span class="text-xs text-faint font-medium select-none">Original</span>
@@ -163,7 +163,7 @@
 				</div>
 				<div class="flex items-center justify-between">
 					<span class="font-semibold text-muted">Speech Bubbles:</span>
-					<span class="font-medium text-accent font-bold">{bubbles.length}</span>
+					<span class="font-medium text-accent-ink font-bold">{bubbles.length}</span>
 				</div>
 			</div>
 		</div>

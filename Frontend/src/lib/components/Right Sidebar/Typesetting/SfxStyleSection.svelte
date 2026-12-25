@@ -62,7 +62,7 @@
 	<label class="flex flex-col gap-1.5">
 		<span class="flex items-center justify-between text-xs font-semibold text-muted">
 			{label}
-			<span class="text-accent font-bold">{shown}</span>
+			<span class="text-accent-ink font-bold">{shown}</span>
 		</span>
 		<input
 			type="range"

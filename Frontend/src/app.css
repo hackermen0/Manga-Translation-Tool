@@ -213,6 +213,7 @@
   color-scheme: light;
 
   --color-accent: oklch(0.8409 0.0835 303.53);
+  --color-accent-ink: oklch(0.5 0.16 303.53);
   --color-background-light: oklch(1 0 0);
   --color-background-dark: oklch(0.1578 0.0491 256);
   --color-primary: oklch(0.3023 0.0325 267.11);
@@ -230,6 +231,7 @@
   color-scheme: light;
 
   --color-accent: oklch(0.8409 0.0835 154.51);
+  --color-accent-ink: oklch(0.5 0.122 154.51);
   --color-background-light: oklch(1 0 0);
   --color-background-dark: oklch(0.1578 0.0491 256);
   --color-primary: oklch(0.3023 0.0325 267.11);
@@ -246,6 +248,7 @@
   color-scheme: light;
 
   --color-accent: oklch(0.8409 0.0835 241.86);
+  --color-accent-ink: oklch(0.5 0.116 241.86);
   --color-background-light: oklch(1 0 0);
   --color-background-dark: oklch(0.1578 0.0491 256);
   --color-primary: oklch(0.3023 0.0325 267.11);
@@ -262,6 +265,7 @@
   color-scheme: light;
 
   --color-accent: oklch(0.8409 0.0835 16.68);
+  --color-accent-ink: oklch(0.5 0.16 16.68);
   --color-background-light: oklch(1 0 0);
   --color-background-dark: oklch(0.1578 0.0491 256);
   --color-primary: oklch(0.3023 0.0325 267.11);
@@ -278,6 +282,7 @@
   color-scheme: light;
 
   --color-accent: oklch(0.9421 0.1548 101.12);
+  --color-accent-ink: oklch(0.5 0.1 85);
   --color-background-light: oklch(1 0 0);
   --color-background-dark: oklch(0.1578 0.0491 256);
   --color-primary: oklch(0.3023 0.0325 267.11);
@@ -294,6 +299,7 @@
   color-scheme: light;
 
   --color-accent: oklch(0.8466 0.1039 339.89);
+  --color-accent-ink: oklch(0.5 0.16 339.89);
   --color-background-light: oklch(1 0 0);
   --color-background-dark: oklch(0.1578 0.0491 256);
   --color-primary: oklch(0.3023 0.0325 267.11);
@@ -335,8 +341,9 @@
 	--color-strong: var(--color-gray-700);
 	--color-soft: var(--color-gray-600);
 	--color-muted: var(--color-gray-500);
-	--color-faint: var(--color-gray-400);
-	--color-on-accent: var(--color-white);
+	--color-faint: var(--color-gray-500); /* gray-400 is too pale to read on white */
+	--color-accent-ink: oklch(0.5 0.16 303.53); /* the accent as text and icons; each theme has its own */
+	--color-on-accent: oklch(0.3023 0.0325 267.11); /* text on an accent background */
 
 	/* Lines, from weakest to strongest */
 	--color-line-soft: var(--color-gray-100);
@@ -390,6 +397,7 @@
 	--color-soft: oklch(0.8 0.008 267);
 	--color-muted: oklch(0.73 0.01 267);
 	--color-faint: oklch(0.64 0.012 267);
+	--color-accent-ink: var(--color-accent);
 	--color-on-accent: oklch(0.21 0.012 267);
 
 	--color-line-soft: oklch(0.29 0.009 267);

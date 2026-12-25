@@ -290,7 +290,7 @@
 	<div
 		class="border-primary-border ring-accent flex h-auto flex-col items-center justify-center gap-6 rounded-lg border-2 bg-surface p-6 text-center ring-1"
 	>
-		<div class="bg-accent/10 text-accent flex h-16 w-16 items-center justify-center rounded-full">
+		<div class="bg-accent/10 text-accent-ink flex h-16 w-16 items-center justify-center rounded-full">
 			<ScanText class="h-8 w-8" />
 		</div>
 		<div class="flex flex-col gap-2">
@@ -321,7 +321,7 @@
 			<!-- Header -->
 			<div class="flex flex-row items-center justify-between">
 				<div class="ml-1 flex flex-row items-center gap-4">
-					<Type class="text-accent h-5 w-5" />
+					<Type class="text-accent-ink h-5 w-5" />
 					<p class="font-semibold text-ink">Typesetting Panel</p>
 				</div>
 				<div class="flex flex-row gap-2">
@@ -427,7 +427,7 @@
 							</div>
 							<div class="flex items-center justify-between">
 								<span class="font-semibold text-muted">Tone:</span>
-								<span class="text-accent font-medium">{selectedFontMetadata.tone}</span>
+								<span class="text-accent-ink font-medium">{selectedFontMetadata.tone}</span>
 							</div>
 						</div>
 					{/if}
@@ -517,7 +517,7 @@
 					<div class="flex flex-1 flex-col gap-2">
 						<div class="flex items-center justify-between">
 							<p class="text-sm font-semibold text-ink">Weight</p>
-							<span class="text-accent text-xs font-bold"
+							<span class="text-accent-ink text-xs font-bold"
 								>{typeset.fontWeight === 'bold'
 									? 700
 									: typeset.fontWeight === 'normal'
@@ -636,7 +636,7 @@
 							<div class="flex flex-1 flex-col gap-1.5">
 								<div class="flex items-center justify-between">
 									<span class="text-xs font-semibold text-muted">Border Size</span>
-									<span class="text-accent text-xs font-bold">{typeset.outlineWidth ?? 2}px</span>
+									<span class="text-accent-ink text-xs font-bold">{typeset.outlineWidth ?? 2}px</span>
 								</div>
 								<div class="flex items-center gap-2">
 									<input
@@ -724,7 +724,7 @@
 									}}
 									class="flex h-full flex-1 items-center justify-center rounded-md text-sm transition-colors {typeset.textAlign ===
 									alignOpt.value
-										? 'bg-accent/15 text-accent font-bold'
+										? 'bg-accent/15 text-accent-ink font-bold'
 										: 'text-muted hover:bg-control'}"
 									title="Align {alignOpt.value}"
 								>
@@ -759,7 +759,7 @@
 								}}
 								class="flex h-full w-full items-center justify-center rounded-md text-sm transition-colors {typeset.fontStyle ===
 								'italic'
-									? 'bg-accent/15 text-accent font-bold'
+									? 'bg-accent/15 text-accent-ink font-bold'
 									: 'text-muted hover:bg-control'}"
 								title="Italic"
 							>
@@ -823,7 +823,7 @@
 				<div class="flex flex-col gap-2 px-1">
 					<div class="flex items-center justify-between">
 						<p class="text-sm font-semibold text-ink">Line Height</p>
-						<span class="text-accent text-sm font-bold">{typeset.lineHeight.toFixed(1)}</span>
+						<span class="text-accent-ink text-sm font-bold">{typeset.lineHeight.toFixed(1)}</span>
 					</div>
 					<input
 						type="range"
@@ -853,7 +853,7 @@
 				<div class="flex flex-col gap-2 px-1">
 					<div class="flex items-center justify-between">
 						<p class="text-sm font-semibold text-ink">Letter Spacing</p>
-						<span class="text-accent text-sm font-bold">{typeset.letterSpacing.toFixed(1)}px</span>
+						<span class="text-accent-ink text-sm font-bold">{typeset.letterSpacing.toFixed(1)}px</span>
 					</div>
 					<input
 						type="range"
@@ -941,7 +941,7 @@
 				<div class="flex flex-col gap-2">
 					<Button
 						variant="outline"
-						class="border-primary-border text-accent hover:text-ink hover:bg-accent/5 hover:border-accent flex w-full flex-row gap-2 border-2"
+						class="border-primary-border text-accent-ink hover:text-ink hover:bg-accent/5 hover:border-accent flex w-full flex-row gap-2 border-2"
 						onclick={() => {
 							if (editorState.activePage && activeBubble) {
 								historyManager.recordState(editorState.activePageId!);

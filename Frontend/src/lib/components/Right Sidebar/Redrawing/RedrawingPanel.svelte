@@ -34,7 +34,7 @@
 	<div
 		class="border-primary-border ring-accent flex h-auto flex-col items-center justify-center gap-6 rounded-lg border-2 bg-surface p-6 text-center ring-1"
 	>
-		<div class="bg-accent/10 text-accent flex h-16 w-16 items-center justify-center rounded-full">
+		<div class="bg-accent/10 text-accent-ink flex h-16 w-16 items-center justify-center rounded-full">
 			<ScanText class="h-8 w-8" />
 		</div>
 		<div class="flex flex-col gap-2">
@@ -63,14 +63,14 @@
 	>
 		<div class="flex flex-col gap-6">
 			<div class="ml-1 flex flex-row items-center gap-4">
-				<Eraser class="text-accent h-5 w-5" />
+				<Eraser class="text-accent-ink h-5 w-5" />
 				<p class="font-semibold text-ink">Redrawing (Inpainting)</p>
 			</div>
 
 			<div class="flex flex-col gap-3">
 				<div class="flex items-center justify-between text-sm">
 					<span class="font-medium text-muted">Border Erosion (Dilation):</span>
-					<span class="text-accent font-bold">{borderErosion}</span>
+					<span class="text-accent-ink font-bold">{borderErosion}</span>
 				</div>
 				<input
 					type="range"
@@ -97,7 +97,7 @@
 
 				<Button
 					variant="outline"
-					class="border-accent hover:text-accent/70 flex w-full items-center justify-center gap-3 text-ink shadow-md hover:bg-accent/20"
+					class="border-accent hover:text-accent-ink flex w-full items-center justify-center gap-3 text-ink shadow-md hover:bg-accent/20"
 					onclick={handleAutoClearSFX}
 					disabled={editorState.isProcessing}
 				>

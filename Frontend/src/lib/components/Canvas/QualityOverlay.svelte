@@ -89,7 +89,7 @@
 		onpointerdown={handleSplitDividerPointerDown}
 	>
 		<div
-			class="bg-accent pointer-events-none flex h-8 w-8 items-center justify-center rounded-full border-2 border-white text-white shadow-lg transition-transform select-none hover:scale-110 active:scale-95"
+			class="bg-accent pointer-events-none flex h-8 w-8 items-center justify-center rounded-full border-2 border-white text-on-accent shadow-lg transition-transform select-none hover:scale-110 active:scale-95"
 		>
 			<svg
 				xmlns="http://www.w3.org/2000/svg"

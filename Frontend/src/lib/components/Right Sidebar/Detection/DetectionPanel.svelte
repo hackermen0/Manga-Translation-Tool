@@ -34,7 +34,7 @@
 >
 	<div class="flex flex-col gap-6">
 		<div class="ml-1 flex flex-row items-center gap-4">
-			<ScanText class="text-accent h-5 w-5" />
+			<ScanText class="text-accent-ink h-5 w-5" />
 			<p class="font-semibold text-ink">Speech Bubble Detection</p>
 		</div>
 
@@ -54,7 +54,7 @@
 
 			<Button
 				variant="outline"
-				class="border-accent hover:text-accent/70 flex w-full items-center justify-center gap-3 text-ink shadow-md hover:bg-accent/20"
+				class="border-accent hover:text-accent-ink flex w-full items-center justify-center gap-3 text-ink shadow-md hover:bg-accent/20"
 				onclick={handleDetectSFXClick}
 				disabled={editorState.isProcessing}
 			>

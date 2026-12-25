@@ -27,7 +27,7 @@
 		<button
 			onclick={() => editorState.setRedrawingTool('pan')}
 			class="rounded-lg p-2 transition-colors {editorState.activeRedrawingTool === 'pan'
-				? 'bg-accent/15 text-accent'
+				? 'bg-accent/15 text-accent-ink'
 				: 'text-muted hover:bg-well'}"
 			title="Pan (Move Canvas)"
 		>
@@ -37,7 +37,7 @@
 		<button
 			onclick={() => editorState.setRedrawingTool('eraser')}
 			class="rounded-lg p-2 transition-colors {editorState.activeRedrawingTool === 'eraser'
-				? 'bg-accent/15 text-accent'
+				? 'bg-accent/15 text-accent-ink'
 				: 'text-muted hover:bg-well'}"
 			title="Eraser Tool"
 		>
@@ -80,7 +80,7 @@
 		<div class="flex w-28 flex-col gap-1 px-1">
 			<div class="flex w-full items-center justify-between">
 				<span class="text-xs font-medium text-muted">Size</span>
-				<span class="text-accent text-xs font-bold">{editorState.brushSize}</span>
+				<span class="text-accent-ink text-xs font-bold">{editorState.brushSize}</span>
 			</div>
 			<input
 				type="range"

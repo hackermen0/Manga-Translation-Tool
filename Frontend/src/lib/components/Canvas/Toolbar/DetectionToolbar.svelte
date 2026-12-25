@@ -8,7 +8,7 @@
         
         <button 
             onclick={() => editorState.setDetectionTool('edit')}
-            class="p-2 rounded-lg transition-colors {editorState.activeDetectionTool === 'edit' ? 'bg-accent/15 text-accent' : 'text-muted hover:bg-well'}"
+            class="p-2 rounded-lg transition-colors {editorState.activeDetectionTool === 'edit' ? 'bg-accent/15 text-accent-ink' : 'text-muted hover:bg-well'}"
             title="Edit Points"
         >
             <MousePointer2 class="w-5 h-5" />
@@ -16,7 +16,7 @@
 
         <button 
             onclick={() => editorState.setDetectionTool('drag')}
-            class="p-2 rounded-lg transition-colors {editorState.activeDetectionTool === 'drag' ? 'bg-accent/15 text-accent' : 'text-muted hover:bg-well'}"
+            class="p-2 rounded-lg transition-colors {editorState.activeDetectionTool === 'drag' ? 'bg-accent/15 text-accent-ink' : 'text-muted hover:bg-well'}"
             title="Move Bubble"
         >
             <Move class="w-5 h-5" />

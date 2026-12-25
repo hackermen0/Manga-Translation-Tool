@@ -156,7 +156,7 @@
     {#if isDragging.current}
         <div class="absolute inset-0 z-10 pointer-events-none">
             <div class="w-full h-full bg-accent/5 rounded-lg border-2 border-accent border-dashed flex items-center justify-center backdrop-blur-[1px]">
-                 <span class="text-accent font-semibold text-sm bg-surface/80 px-2 py-1 rounded">Moving {name}</span>
+                 <span class="text-accent-ink font-semibold text-sm bg-surface/80 px-2 py-1 rounded">Moving {name}</span>
             </div>
         </div>
     {/if}
