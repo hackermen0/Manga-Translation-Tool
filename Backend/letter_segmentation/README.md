@@ -1,6 +1,15 @@
 # Letter segmentation
 
-A small model that marks which pixels are lettering inside a region drawn around a bubble or sound effect. It is meant to replace the rules in [`inpainting/text_mask.py`](../inpainting/text_mask.py), which miss thin handwriting and sometimes mark dark artwork. The app doesn't use it yet: it has to beat the rules first.
+A small model that marks which pixels are lettering inside a region drawn around a bubble or sound effect. The app uses it when `Backend/models/letter_segmentation.onnx` is there; the rules in [`inpainting/text_mask.py`](../inpainting/text_mask.py) then only complete letters it marked partly. Without the file, the rules do all the work, but they miss thin handwriting and sometimes mark dark artwork.
+
+Scores of the run of 25 December 2026, on 1,127 pieces of lettering checked by hand, from books it never saw:
+
+| | Overlap, text | Overlap, sound effects |
+|---|---|---|
+| Model | 0.92 | 0.81 |
+| Rules | 0.75 | 0.59 |
+
+It takes about 0.15 seconds per region on a laptop processor.
 
 ## Data
 
@@ -27,4 +36,4 @@ python -m letter_segmentation.export --index index --images images --run full
 
 - **Resuming:** repeat the same `train` command after a session ends. It goes on from `last.pt`.
 - **Judging:** `export` scores the model and the rules on masks checked by hand, from books kept out of training, and writes `report.json` beside `letter_segmentation.onnx`. Add `--earlier other.onnx` to score an older model on the same masks.
-- **Adopting:** the model has to beat the rules there and in `python -m inpainting.evaluate`, and take under a second per crop on a CPU.
+- **Adopting:** a new model has to beat the rules there and in `python -m inpainting.evaluate` (add `--rules` for the scores of the rules), and take under a second per crop on a CPU.

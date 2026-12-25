@@ -14,6 +14,7 @@ if str(backend_dir) not in sys.path:
 
 from config import (
     LAMA_WEIGHTS,
+    LETTER_FINDER_WEIGHTS,
     MODELS_DIR,
     SPEECH_BUBBLE_DETECTOR_WEIGHTS,
     TEXT_DETECTOR_WEIGHTS,
@@ -68,3 +69,16 @@ def get_lama_session():
     from onnx_session import open_model
 
     return open_model(_weights(LAMA_WEIGHTS))
+
+
+def get_letter_finder():
+    """The model that finds lettering, or None without its file: then rules find it."""
+    return _open_letter_finder() if LETTER_FINDER_WEIGHTS.exists() else None
+
+
+@lru_cache(maxsize=None)
+def _open_letter_finder():
+    from inpainting.letter_model import LetterFinder
+    from onnx_session import open_model
+
+    return LetterFinder(open_model(str(LETTER_FINDER_WEIGHTS)))

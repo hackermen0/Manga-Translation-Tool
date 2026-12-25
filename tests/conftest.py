@@ -25,6 +25,12 @@ def private_settings(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "ENV_FOLDERS", [])
 
 
+@pytest.fixture(autouse=True)
+def no_letter_model(tmp_path, monkeypatch):
+    """The same results whether or not the model that finds lettering is there."""
+    monkeypatch.setattr(dependencies, "LETTER_FINDER_WEIGHTS", tmp_path / "missing.onnx")
+
+
 @pytest.fixture
 def workspace(tmp_path, monkeypatch):
     """A one-page workspace on disk: white page, one bubble with text in it."""

@@ -102,5 +102,9 @@ def _erase(image_path: str, payload: InpaintPayload, steps: dict):
         for b in payload.bubbles
     ]
     return erase_page(
-        image, [r for r in regions if r is not None], dependencies.get_lama_session, **steps
+        image,
+        [r for r in regions if r is not None],
+        dependencies.get_lama_session,
+        dependencies.get_letter_finder(),
+        **steps,
     )

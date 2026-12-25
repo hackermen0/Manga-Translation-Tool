@@ -56,7 +56,7 @@ flowchart LR
 
 1. **Detect.** The segmentation model returns a mask for each bubble, which becomes an editable polygon. For sound effects, bubbles are painted white first so the text detector only sees the artwork.
 2. **Read and translate.** Each bubble is masked, cropped and read with MangaOCR, then the texts still without a translation are sent in one Gemini request, in reading order.
-3. **Erase.** The letters inside each region are found first. What surrounds them decides how they are filled: with one colour, a smooth blend, or LaMa at full resolution. Pages are always redrawn from the original, so steps can be repeated in any order.
+3. **Erase.** The letters inside each region are found first, by a small model or, without its file, by rules. What surrounds them decides how they are filled: with one colour, a smooth blend, or LaMa at full resolution. Pages are always redrawn from the original, so steps can be repeated in any order.
 4. **Retouch and typeset.** Brush strokes are stored as data rather than pixels, so they can be undone and are replayed at full resolution on export.
 
 ## Bubble detection results
@@ -184,7 +184,7 @@ Backend/
     services/                Workspace storage and page cleaning
   speech_bubble_detection/   YOLOv8 bubble segmentation
   sfx_detection/             Sound effect masks
-  letter_segmentation/       Training code for a letter-finding model
+  letter_segmentation/       Training code for the letter-finding model
   inpainting/  ocr/  translation/
   pipeline.py                Command-line pipeline
 Frontend/src/lib/
@@ -197,7 +197,7 @@ main.js                      Electron entry point
 
 ## Known limits and roadmap
 
-- [ ] Train a [model to find letters](Backend/letter_segmentation/README.md) over busy artwork (currently rule-based, so thin handwriting without a white edge can be missed and dark details next to the letters erased)
+- [ ] Publish the [model that finds letters](Backend/letter_segmentation/README.md) over busy artwork. Without its file, rules find them: they can miss thin handwriting without a white edge and erase dark details next to the letters
 - [ ] Split joined bubbles automatically (currently a manual tool)
 - [ ] Filter out background signs that are detected as sound effects
 - [ ] Automatic checks for text overflow and missing translations ([ideas](docs/qc-tab-ideas.md))

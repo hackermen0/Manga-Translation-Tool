@@ -10,7 +10,7 @@ from dataclasses import asdict, dataclass, field
 import cv2
 import numpy as np
 
-from inpainting.text_mask import letter_mask
+from inpainting.text_mask import Finder, letter_mask
 
 UP = 4  # letters are measured at this scale, since edges are often 1-2 px wide
 INK = 110  # darkest tones, on the 0-255 scale
@@ -39,9 +39,12 @@ class SfxStyle:
     confident: bool = True
 
 
-def measure(image: np.ndarray, region: np.ndarray) -> dict:
-    """Style of the sound effect in `region`, a page-sized mask, on a BGR page."""
-    mask = letter_mask(image, region)
+def measure(image: np.ndarray, region: np.ndarray, find: Finder | None = None) -> dict:
+    """Style of the sound effect in `region`, a page-sized mask, on a BGR page.
+
+    `find` is the model that finds the lettering, if there is one.
+    """
+    mask = letter_mask(image, region, find=find)
     ys, xs = np.nonzero(mask)
     if len(xs) == 0:
         return asdict(_fallback(region))
@@ -57,7 +60,7 @@ def measure(image: np.ndarray, region: np.ndarray) -> dict:
     inside = cv2.resize(region[window], big.shape[::-1], interpolation=cv2.INTER_NEAREST) > 0
 
     ink = _main_group((big < INK) & near, inside)
-    if ink.sum() < 40 * UP * UP:
+    if ink.sum() < 30 * UP * UP:
         return asdict(_fallback(region))
     style = SfxStyle()
     body, holes = _filled(ink)
@@ -129,7 +132,7 @@ def _is_outlined(ink, body, holes) -> bool:
     inked = np.bincount(pieces[ink & body], minlength=pieces.max() + 1)
     hollow = np.bincount(pieces[holes], minlength=pieces.max() + 1)
     enclosing = inked[hollow > 0.45 * inked].sum()
-    return holes.sum() >= 0.6 * ink.sum() and enclosing >= 0.6 * ink.sum()
+    return holes.sum() >= 0.5 * ink.sum() and enclosing >= 0.6 * ink.sum()
 
 
 def _read_fill(style: SfxStyle, big, body, holes) -> None:

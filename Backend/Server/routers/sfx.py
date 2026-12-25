@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException
 # pyrefly: ignore [missing-import]
 from fastapi.concurrency import run_in_threadpool
 
+import dependencies
 from models import BubblesPayload
 from services import workspace_store as store
 from services.page_eraser import polygon_region
@@ -30,12 +31,13 @@ def _measure_all(image_path: str, payload: BubblesPayload) -> list[dict]:
     image = cv2.imread(image_path)
     if image is None:
         raise HTTPException(status_code=500, detail="Failed to load image")
+    find_letters = dependencies.get_letter_finder()
     styles = []
     for bubble in payload.bubbles:
         region = polygon_region([(p.x, p.y) for p in bubble.points], image.shape, is_sfx=True)
         if region is None:
             continue
-        style = measure(image, region.mask)
+        style = measure(image, region.mask, find_letters)
         # Kept relative to the region, so the lettering moves along with it.
         left = min(p.x for p in bubble.points)
         top = min(p.y for p in bubble.points)

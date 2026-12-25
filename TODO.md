@@ -53,14 +53,15 @@ Most wrong meanings start as misread Japanese. The translator only gets the text
 
 ## 4. Cleaning
 
-- [ ] **Train the letter-finding model** on Kaggle or Colab ([instructions](Backend/letter_segmentation/README.md)), for lettering over busy artwork
+- [x] **Train the letter-finding model** on Kaggle or Colab ([instructions](Backend/letter_segmentation/README.md)), for lettering over busy artwork
   - [x] Rehearse the whole notebook on stand-in pages, and let it fetch the code, pages and fonts by itself
   - [x] Ask for access to [Manga109-s](https://huggingface.co/datasets/hal-utokyo/Manga109-s) on Hugging Face (the 2026 release; masks do not fit older ones)
-  - [ ] First run, on the older masks (`full`), as a baseline. The trial went well
-  - [ ] Second run, with checked masks and more comics from [Manga Layout](https://huggingface.co/datasets/mayocream/manga-layout) (`layout`), compared with the first
-  - [ ] Bring back `letter_segmentation.onnx` and `report.json`
-  - [ ] Compare with the current rules, and use the model only if it does better
-- [ ] Keep drawn caption boxes when clearing their text (the box around ずっと裏にいた on page 7 was lost)
+  - [x] Full run, with checked masks and more comics from [Manga Layout](https://huggingface.co/datasets/mayocream/manga-layout) (`layout`)
+  - [x] Bring back `letter_segmentation.onnx` and `report.json`
+  - [x] Compare with the rules: overlap with the checked masks went from 0.75 to 0.92 for text and from 0.59 to 0.81 for sound effects. The app uses the model, and the rules complete letters it marked only partly
+  - [ ] Let `download_models.py` fetch it, once it is published. Until then it has to be put into `Backend/models/` by hand, and the rules are used without it
+- [x] Keep drawn caption boxes when clearing their text (the box around ずっと裏にいた on page 7 was lost)
+- [ ] White letters on black are still partly missed when thin or packed closely (距離 and …… in the black burst on page 20)
 
 ## 5. Lettering
 
@@ -152,7 +153,7 @@ Under a Bubblewright organisation, so people who find the models find the app to
   - [x] Model page, example picture and ONNX version
   - [ ] Ask the authors of [MangaSegmentation](https://huggingface.co/datasets/MS92/MangaSegmentation) which licence counts: their page allows commercial use with credit, but the files say non-commercial. Left for now, as their page looks inactive; our page warns about it
   - [x] [Published](https://huggingface.co/bubblewright/manga-speech-bubble-segmentation) on 25 December 2026
-- [ ] **Letter model.** Only if it beats the current rules, with the scores from `report.json`
+- [ ] **Letter model.** It beats the rules, so it can be published, with the scores from `report.json`
   - [ ] Licence: our own network and code, so a freer one such as Apache-2.0 is possible. Credit the sources of the masks. Some of them come from MangaSegmentation, so its licence question has to be settled first
 - [ ] For both: state clearly that Manga109-s was used (its terms require it), never include its pages, and show examples on Pepper&Carrot pages (CC BY 4.0)
 - [ ] For both: an ONNX version, a short example to copy, known limits, and a link to the app

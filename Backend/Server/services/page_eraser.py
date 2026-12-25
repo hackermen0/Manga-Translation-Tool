@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 
 from inpainting.background import fill
-from inpainting.text_mask import letter_mask
+from inpainting.text_mask import Finder, letter_mask
 
 
 @dataclass
@@ -24,6 +24,7 @@ def erase_page(
     image: np.ndarray,
     regions: list[Region],
     get_session: Callable,
+    find_letters: Finder | None = None,
     bubbles: bool = True,
     sfx: bool = True,
 ) -> np.ndarray:
@@ -31,9 +32,11 @@ def erase_page(
 
     Pixels outside the lettering are left exactly as they are. The model is
     only loaded, through `get_session`, when something needs redrawing.
+    `find_letters` is the model that finds the lettering, if there is one.
     """
     letters = [
-        letter_mask(image, region.mask, on_paper=not region.is_sfx) for region in regions
+        letter_mask(image, region.mask, on_paper=not region.is_sfx, find=find_letters)
+        for region in regions
     ]
     covered = np.zeros(image.shape[:2], np.uint8)
     for mask in letters:

@@ -1,6 +1,7 @@
 """Finding the pixels of a piece of lettering inside the region drawn around it.
 
-Rule-based, from the signs of lettering:
+A trained model says where letters are, and rules complete those it only marked partly.
+Without the model, or where it finds nothing, the rules decide. They look for:
 - marks enclosed by plain paper, however thin, as in most speech bubbles;
 - solid strokes, thicker than line art and screentone dots, over artwork;
 - light shapes with ink all round, as white and hollow letters have;
@@ -8,6 +9,8 @@ Rule-based, from the signs of lettering:
 - ink with a white rim that ends a few px out, as thin handwriting over art has.
 Whatever runs on past the region is artwork.
 """
+
+from collections.abc import Callable
 
 import cv2
 import numpy as np
@@ -18,6 +21,8 @@ POKE = 24  # px a letter that is mostly inside may stick out
 GROW = 3  # px added around letters for soft edges and JPEG halos
 MOSTLY_INSIDE = 0.65  # share of a shape that must lie in the region to be lettering
 MAX_OUTLINE = 9  # px, the widest outline looked for around letters
+NARROW_OUTLINE = 4  # px, wider ones have to end abruptly
+ABRUPT = 0.35  # share of white lost within 2 px where an outline ends
 STROKE_INSIDE = 0.85  # the same for solid strokes, which hair and clothes resemble
 PATCH_WIDTH = 7  # px from ink that most of a white patch lies within
 THIN_LEAST = 0.4  # thin letters that outweigh solid shapes, as a share of their area
@@ -26,13 +31,21 @@ RIM_WHITE = 215
 RIM_ENDS = 0.7  # most white there may be further out
 PAPER_TOLERANCE = 40  # how far a bubble's paper may stray from its colour
 BARE_TOLERANCE = 20  # the same for artwork's bare paper, where tone is no paper
+HALF_FOUND = 0.6  # share of a shape the model must have marked for the rest to be added
 
 
-def letter_mask(image: np.ndarray, region: np.ndarray, on_paper: bool = False) -> np.ndarray:
+# Letters in and around a region, given a BGR page and the region as a page-sized mask.
+Finder = Callable[[np.ndarray, np.ndarray], np.ndarray]
+
+
+def letter_mask(
+    image: np.ndarray, region: np.ndarray, on_paper: bool = False, find: Finder | None = None
+) -> np.ndarray:
     """Mask (0/255) of the lettering in `region`, a page-sized mask, on a BGR page.
 
     `on_paper` says the region is a speech bubble, where marks on plain paper
     are taken for lettering even if the paper is only part of the region.
+    `find` is the trained model, see letter_model.py.
     """
     full = np.zeros(region.shape, np.uint8)
     ys, xs = np.nonzero(region)
@@ -63,6 +76,11 @@ def letter_mask(image: np.ndarray, region: np.ndarray, on_paper: bool = False) -
         if (thin & letters).sum() < 0.5 * thin.sum() and thin.sum() > THIN_LEAST * letters.sum():
             letters = thin
         letters |= _on_white_patch(light, dark, inside, reach)
+    if find:
+        found = _mostly_inside(find(image, region)[window], reach)
+        if found.any():
+            letters = _completed(found, letters | marks)
+            marks = np.zeros_like(marks)
     if letters.any():
         letters |= _outline(gray, letters, dark)
     letters = _dilate(letters, _scaled(GROW, image)) if letters.any() else letters
@@ -71,6 +89,24 @@ def letter_mask(image: np.ndarray, region: np.ndarray, on_paper: bool = False) -
         letters |= _dilate(marks, _scaled(GROW, image) - 1)
     full[window][letters & limit] = 255
     return full
+
+
+def _mostly_inside(found: np.ndarray, reach: np.ndarray) -> np.ndarray:
+    """Leaves out the letters of a bubble or sound effect next to this one."""
+    kept = np.zeros_like(found)
+    for shape, area in _shapes(found):
+        if (shape & reach).sum() >= 0.5 * area:
+            kept |= shape
+    return kept
+
+
+def _completed(found: np.ndarray, by_rules: np.ndarray) -> np.ndarray:
+    """The letters the model found, each with the parts of it that it left out."""
+    whole, near = found.copy(), _dilate(found, 1)
+    for shape, area in _shapes(by_rules):
+        if (shape & near).sum() >= HALF_FOUND * area:
+            whole |= shape
+    return whole
 
 
 def _marks_on_paper(gray, inside, in_bubble: bool) -> tuple[np.ndarray, np.ndarray]:
@@ -320,6 +356,9 @@ def _outline(gray: np.ndarray, letters: np.ndarray, dark: np.ndarray) -> np.ndar
     drop = 0.85 if white[1] > 0.95 else 0.6
     for step in range(2, MAX_OUTLINE):
         if white[step] < drop * white[1]:
+            # White that thins out slowly is bare paper with art here and there.
+            if step >= NARROW_OUTLINE and white[step - 2] - white[step] < ABRUPT:
+                break
             return (distance <= step + 1) & ~dark
     return np.zeros_like(letters)  # plain paper, not an outline
 

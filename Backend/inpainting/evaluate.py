@@ -3,6 +3,7 @@
     cd Backend
     python -m inpainting.evaluate                 # scores and before/after sheets
     python -m inpainting.evaluate --only scores   # just the numbers
+    python -m inpainting.evaluate --rules         # without the letter-finding model
 
 Workspaces are only read. Two checks are made:
 
@@ -129,12 +130,12 @@ def compare(truth, lettered, erased, changed) -> tuple:
     )
 
 
-def sheet(image, regions, erased) -> np.ndarray:
+def sheet(image, regions, erased, find=None) -> np.ndarray:
     from inpainting.text_mask import letter_mask
 
     marked = image.copy()
     for region in regions:
-        letters = letter_mask(image, region.mask, on_paper=not region.is_sfx) > 0
+        letters = letter_mask(image, region.mask, on_paper=not region.is_sfx, find=find) > 0
         color = np.array([255, 120, 0] if region.is_sfx else [0, 0, 255])
         marked[letters] = (0.3 * marked[letters] + 0.7 * color).astype(np.uint8)
         outline, _ = cv2.findContours(region.mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
@@ -147,15 +148,19 @@ def main() -> None:
     parser.add_argument("--workspaces", type=Path, default=BACKEND / "Server" / "workspaces")
     parser.add_argument("--output", type=Path, default=BACKEND / "evaluation")
     parser.add_argument("--only", choices=("scores", "sheets"))
+    parser.add_argument("--rules", action="store_true", help="leave the letter-finding model out")
     args = parser.parse_args()
 
-    from dependencies import get_lama_session
+    from dependencies import get_lama_session, get_letter_finder
 
+    find = None if args.rules else get_letter_finder()
+    print("Lettering is found by", "the model" if find else "rules")
     pages = list(load_pages(args.workspaces))
     if args.only != "sheets":
 
         def erase(page, polygon):
-            return erase_page(page, [polygon_region(polygon, page.shape, True)], get_lama_session)
+            region = polygon_region(polygon, page.shape, True)
+            return erase_page(page, [region], get_lama_session, find)
 
         print(f"{'':10}{'tone error':>12}{'texture %':>12}{'left %':>10}{'harmed px':>12}")
         for style, values in score(erase, pages).items():
@@ -164,8 +169,8 @@ def main() -> None:
         args.output.mkdir(parents=True, exist_ok=True)
         for name, image, bubbles in pages:
             regions = regions_of(bubbles, image.shape)
-            erased = erase_page(image, regions, get_lama_session)
-            cv2.imwrite(str(args.output / f"{name}.png"), sheet(image, regions, erased))
+            erased = erase_page(image, regions, get_lama_session, find)
+            cv2.imwrite(str(args.output / f"{name}.png"), sheet(image, regions, erased, find))
         print(f"Wrote {len(pages)} sheets to {args.output}")
 
 
