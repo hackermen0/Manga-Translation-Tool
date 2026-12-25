@@ -7,7 +7,7 @@
 </script>
 
 {#if bubble}
-	<label class="flex cursor-pointer items-center gap-2 text-xs text-gray-500 select-none">
+	<label class="flex cursor-pointer items-center gap-2 text-xs text-muted select-none">
 		<input
 			type="checkbox"
 			checked={bubble.is_sfx ?? false}

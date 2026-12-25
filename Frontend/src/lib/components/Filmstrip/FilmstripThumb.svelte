@@ -36,7 +36,7 @@
         {...attributes.current}
         {...listeners.current}
         class="flex flex-col items-center flex-shrink-0 transition-all duration-200 focus:outline-none cursor-grab active:cursor-grabbing w-full
-        {isActivePage ? 'ring-4 ring-accent rounded-md scale-105 opacity-100 shadow-lg z-10' : 'ring-1 ring-gray-300 rounded-md opacity-60 hover:opacity-100 hover:scale-105'} 
+        {isActivePage ? 'ring-4 ring-accent rounded-md scale-105 opacity-100 shadow-lg z-10' : 'ring-1 ring-line-strong rounded-md opacity-60 hover:opacity-100 hover:scale-105'} 
         {isDragging.current ? 'invisible' : ''}"
         {onclick}
         title={page.originalFilename}
@@ -47,7 +47,7 @@
             class="w-full h-auto object-cover rounded-sm bg-white pointer-events-none"
             draggable="false"
         />
-        <div class="bottom-0 w-full text-gray-600 text-xs py-1 px-1 text-center font-bold rounded-b-sm tracking-wider pointer-events-none truncate">
+        <div class="bottom-0 w-full text-soft text-xs py-1 px-1 text-center font-bold rounded-b-sm tracking-wider pointer-events-none truncate">
             {page.originalFilename}
         </div>
     </button>

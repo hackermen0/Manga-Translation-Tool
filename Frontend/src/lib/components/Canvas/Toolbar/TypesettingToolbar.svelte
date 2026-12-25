@@ -72,15 +72,15 @@
 	<div class="absolute bottom-6 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 z-50">
 		<!-- Popover options overlay -->
 		{#if isSplitting && activeBubble}
-			<div class="bg-white/95 backdrop-blur-md border border-gray-200 rounded-xl shadow-2xl p-4 w-80 flex flex-col gap-3 mb-2 animate-in fade-in slide-in-from-bottom-2 duration-200 select-none">
-				<p class="font-semibold text-sm text-black">Split Speech Bubble</p>
+			<div class="bg-surface/95 backdrop-blur-md border border-line rounded-xl shadow-2xl p-4 w-80 flex flex-col gap-3 mb-2 animate-in fade-in slide-in-from-bottom-2 duration-200 select-none">
+				<p class="font-semibold text-sm text-ink">Split Speech Bubble</p>
 				
 				<!-- Bubble 1 Text -->
 				<div class="flex flex-col gap-1">
-					<span class="text-[10px] font-bold uppercase text-gray-400">Bubble 1 (Top/Left)</span>
+					<span class="text-[10px] font-bold uppercase text-faint">Bubble 1 (Top/Left)</span>
 					<textarea
 						bind:value={splitText1}
-						class="border-gray-200 w-full resize-none rounded-lg border bg-white px-2 py-1.5 text-xs text-black focus:outline-accent focus:ring-1 focus:ring-accent"
+						class="border-line w-full resize-none rounded-lg border bg-surface px-2 py-1.5 text-xs text-ink focus:outline-accent focus:ring-1 focus:ring-accent"
 						rows="2"
 						placeholder="Text for first bubble..."
 					></textarea>
@@ -88,10 +88,10 @@
 
 				<!-- Bubble 2 Text -->
 				<div class="flex flex-col gap-1">
-					<span class="text-[10px] font-bold uppercase text-gray-400">Bubble 2 (Bottom/Right)</span>
+					<span class="text-[10px] font-bold uppercase text-faint">Bubble 2 (Bottom/Right)</span>
 					<textarea
 						bind:value={splitText2}
-						class="border-gray-200 w-full resize-none rounded-lg border bg-white px-2 py-1.5 text-xs text-black focus:outline-accent focus:ring-1 focus:ring-accent"
+						class="border-line w-full resize-none rounded-lg border bg-surface px-2 py-1.5 text-xs text-ink focus:outline-accent focus:ring-1 focus:ring-accent"
 						rows="2"
 						placeholder="Text for second bubble..."
 					></textarea>
@@ -99,17 +99,17 @@
 
 				<!-- Split Direction -->
 				<div class="flex flex-col gap-1">
-					<span class="text-[10px] font-bold uppercase text-gray-400">Split Direction</span>
-					<div class="flex flex-row gap-2 border border-gray-200 rounded-lg p-0.5 bg-gray-50">
+					<span class="text-[10px] font-bold uppercase text-faint">Split Direction</span>
+					<div class="flex flex-row gap-2 border border-line rounded-lg p-0.5 bg-sunken">
 						<button
 							onclick={() => splitDirection = 'vertical'}
-							class="flex-1 py-1 text-xs font-medium rounded-md transition-colors {splitDirection === 'vertical' ? 'bg-accent text-white shadow-sm' : 'text-gray-500 hover:bg-gray-100 hover:text-gray-700'}"
+							class="flex-1 py-1 text-xs font-medium rounded-md transition-colors {splitDirection === 'vertical' ? 'bg-accent text-on-accent shadow-sm' : 'text-muted hover:bg-well hover:text-strong'}"
 						>
 							Top / Bottom
 						</button>
 						<button
 							onclick={() => splitDirection = 'horizontal'}
-							class="flex-1 py-1 text-xs font-medium rounded-md transition-colors {splitDirection === 'horizontal' ? 'bg-accent text-white shadow-sm' : 'text-gray-500 hover:bg-gray-100 hover:text-gray-700'}"
+							class="flex-1 py-1 text-xs font-medium rounded-md transition-colors {splitDirection === 'horizontal' ? 'bg-accent text-on-accent shadow-sm' : 'text-muted hover:bg-well hover:text-strong'}"
 						>
 							Left / Right
 						</button>
@@ -120,13 +120,13 @@
 				<div class="flex flex-row gap-2 mt-1">
 					<button
 						onclick={handleConfirmSplit}
-						class="flex-1 py-1.5 bg-accent text-white text-xs font-semibold rounded-lg hover:bg-accent/90 transition-colors shadow-sm cursor-pointer"
+						class="flex-1 py-1.5 bg-accent text-on-accent text-xs font-semibold rounded-lg hover:bg-accent/90 transition-colors shadow-sm cursor-pointer"
 					>
 						Confirm
 					</button>
 					<button
 						onclick={() => isSplitting = false}
-						class="flex-1 py-1.5 border border-gray-200 text-gray-600 text-xs font-semibold rounded-lg hover:bg-gray-50 transition-colors cursor-pointer"
+						class="flex-1 py-1.5 border border-line text-soft text-xs font-semibold rounded-lg hover:bg-sunken transition-colors cursor-pointer"
 					>
 						Cancel
 					</button>
@@ -135,10 +135,10 @@
 		{/if}
 
 		<!-- Main Toolbar Bar -->
-		<div class="bg-white px-3 py-2 rounded-xl shadow-2xl border border-gray-200 flex flex-row items-center gap-2">
+		<div class="bg-surface px-3 py-2 rounded-xl shadow-2xl border border-line flex flex-row items-center gap-2">
 			<button 
 				onclick={() => editorState.setTypesettingTool('select')}
-				class="p-2 rounded-lg transition-colors {editorState.activeTypesettingTool === 'select' ? 'bg-accent/15 text-accent' : 'text-gray-500 hover:bg-gray-100 hover:text-gray-700'}"
+				class="p-2 rounded-lg transition-colors {editorState.activeTypesettingTool === 'select' ? 'bg-accent/15 text-accent' : 'text-muted hover:bg-well hover:text-strong'}"
 				title="Select Bubble"
 			>
 				<MousePointer2 class="w-5 h-5" />
@@ -146,7 +146,7 @@
 
 			<button 
 				onclick={() => editorState.setTypesettingTool('drag')}
-				class="p-2 rounded-lg transition-colors {editorState.activeTypesettingTool === 'drag' ? 'bg-accent/15 text-accent' : 'text-gray-500 hover:bg-gray-100 hover:text-gray-700'}"
+				class="p-2 rounded-lg transition-colors {editorState.activeTypesettingTool === 'drag' ? 'bg-accent/15 text-accent' : 'text-muted hover:bg-well hover:text-strong'}"
 				title="Move Text Position"
 			>
 				<Move class="w-5 h-5" />
@@ -154,7 +154,7 @@
 
 			<button 
 				onclick={() => editorState.setTypesettingTool('text')}
-				class="p-2 rounded-lg transition-colors {editorState.activeTypesettingTool === 'text' ? 'bg-accent/15 text-accent' : 'text-gray-500 hover:bg-gray-100 hover:text-gray-700'}"
+				class="p-2 rounded-lg transition-colors {editorState.activeTypesettingTool === 'text' ? 'bg-accent/15 text-accent' : 'text-muted hover:bg-well hover:text-strong'}"
 				title="Add Text Box"
 			>
 				<Type class="w-5 h-5" />
@@ -162,7 +162,7 @@
 
 			<button 
 				onclick={() => editorState.setTypesettingTool('edit')}
-				class="p-2 rounded-lg transition-colors {editorState.activeTypesettingTool === 'edit' ? 'bg-accent/15 text-accent' : 'text-gray-500 hover:bg-gray-100 hover:text-gray-700'}"
+				class="p-2 rounded-lg transition-colors {editorState.activeTypesettingTool === 'edit' ? 'bg-accent/15 text-accent' : 'text-muted hover:bg-well hover:text-strong'}"
 				title="Edit Bubble Outline"
 			>
 				<Pencil class="w-5 h-5" />
@@ -170,17 +170,17 @@
 
 			<button 
 				onclick={() => editorState.setTypesettingTool('delete')}
-				class="p-2 rounded-lg transition-colors {editorState.activeTypesettingTool === 'delete' ? 'bg-red-100 text-red-600' : 'text-gray-500 hover:bg-red-50 hover:text-red-500'}"
+				class="p-2 rounded-lg transition-colors {editorState.activeTypesettingTool === 'delete' ? 'bg-danger-tint text-danger' : 'text-muted hover:bg-danger-soft hover:text-danger'}"
 				title="Delete Text Box"
 			>
 				<Trash2 class="w-5 h-5" />
 			</button>
 
-			<div class="w-px h-6 bg-gray-300 my-auto mx-1"></div>
+			<div class="w-px h-6 bg-control-strong my-auto mx-1"></div>
 
 			<button 
 				onclick={handleStartSplit}
-				class="p-2 rounded-lg transition-colors flex items-center gap-2 {isSplitting ? 'bg-accent/15 text-accent' : 'text-gray-500 hover:bg-gray-100 hover:text-gray-700'}"
+				class="p-2 rounded-lg transition-colors flex items-center gap-2 {isSplitting ? 'bg-accent/15 text-accent' : 'text-muted hover:bg-well hover:text-strong'}"
 				title="Split Selected Bubble"
 				disabled={!activeBubble}
 			>
@@ -188,7 +188,7 @@
 				<span class="text-xs font-medium pr-1">Split Bubble</span>
 			</button>
 			{#if !activeBubble}
-				<span class="text-[10px] text-gray-400 italic px-2">Select a bubble on canvas to split</span>
+				<span class="text-[10px] text-faint italic px-2">Select a bubble on canvas to split</span>
 			{/if}
 		</div>
 	</div>

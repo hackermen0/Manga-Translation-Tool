@@ -81,7 +81,7 @@
 			<Filmstrip/>
 		</div>
 
-		<div class="flex-1 relative bg-gray-50 overflow-hidden">
+		<div class="flex-1 relative bg-sunken overflow-hidden">
 			<Canvas />
 		</div>
 

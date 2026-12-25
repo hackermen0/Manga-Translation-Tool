@@ -34,11 +34,11 @@
 	<Dialog.Portal>
 		<Dialog.Overlay class="fixed inset-0 z-50 bg-black/40" />
 		<Dialog.Content
-			class="fixed top-1/2 left-1/2 z-50 flex max-h-[90vh] w-[90vw] max-w-2xl -translate-x-1/2 -translate-y-1/2 flex-col gap-6 rounded-lg bg-white p-6 text-sm text-black shadow-lg"
+			class="fixed top-1/2 left-1/2 z-50 flex max-h-[90vh] w-[90vw] max-w-2xl -translate-x-1/2 -translate-y-1/2 flex-col gap-6 rounded-lg bg-surface p-6 text-sm text-ink shadow-lg"
 		>
 			<div>
 				<Dialog.Title class="text-lg font-semibold">Usage and costs</Dialog.Title>
-				<Dialog.Description class="text-gray-500">
+				<Dialog.Description class="text-muted">
 					What translating has used on this computer. Costs are for paid keys; free keys are not
 					charged.
 					<a
@@ -66,7 +66,7 @@
 					{#if usage.recent.length}
 						<div class="border-primary-border min-h-0 overflow-y-auto rounded-lg border">
 							<table class="w-full text-left">
-								<thead class="sticky top-0 bg-gray-100">
+								<thead class="sticky top-0 bg-well">
 									<tr class="[&>th]:px-3 [&>th]:py-2 [&>th]:font-medium">
 										<th>Page</th>
 										<th>Model</th>
@@ -80,16 +80,16 @@
 										<tr class="align-top [&>td]:px-3 [&>td]:py-2">
 											<td>
 												<span class="break-words">{entry.chapter}, {entry.page}</span>
-												<span class="block text-xs text-gray-500">{when(entry.at)}</span>
+												<span class="block text-xs text-muted">{when(entry.at)}</span>
 											</td>
 											<td>
 												{entry.model}
-												<span class="block text-xs text-gray-500">{details(entry)}</span>
+												<span class="block text-xs text-muted">{details(entry)}</span>
 											</td>
 											<td class="text-right tabular-nums">
 												{entry.texts}
 												{#if entry.skipped}
-													<span class="block text-xs text-amber-700">{entry.skipped} unanswered</span>
+													<span class="block text-xs text-warn">{entry.skipped} unanswered</span>
 												{/if}
 											</td>
 											<td class="text-right tabular-nums">{entry.tokens.toLocaleString('en')}</td>
@@ -101,15 +101,15 @@
 								</tbody>
 							</table>
 						</div>
-						<p class="text-xs text-gray-500">
+						<p class="text-xs text-muted">
 							Shows the last 100. Key tests count towards the month but are not listed.
 						</p>
 					{:else}
-						<p class="text-gray-500">Pages you translate from now on are listed here.</p>
+						<p class="text-muted">Pages you translate from now on are listed here.</p>
 					{/if}
 				</section>
 			{:else if failed}
-				<p role="status" class="text-red-700">
+				<p role="status" class="text-danger">
 					The usage could not be loaded. Is the Bubblewright server running?
 				</p>
 			{:else}

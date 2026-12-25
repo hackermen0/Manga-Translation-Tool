@@ -60,7 +60,7 @@
 	apply: (value: number) => Partial<SfxStyle>
 )}
 	<label class="flex flex-col gap-1.5">
-		<span class="flex items-center justify-between text-xs font-semibold text-gray-500">
+		<span class="flex items-center justify-between text-xs font-semibold text-muted">
 			{label}
 			<span class="text-accent font-bold">{shown}</span>
 		</span>
@@ -84,16 +84,16 @@
 	pick: (value: any) => void
 )}
 	<div class="flex flex-col gap-1.5" role="group" aria-label={label}>
-		<span class="text-xs font-semibold text-gray-500">{label}</span>
-		<div class="border-primary-border flex flex-row rounded-lg border-2 bg-gray-50 p-0.5">
+		<span class="text-xs font-semibold text-muted">{label}</span>
+		<div class="border-primary-border flex flex-row rounded-lg border-2 bg-sunken p-0.5">
 			{#each options as option (option.value)}
 				<button
 					onclick={() => pick(option.value)}
 					aria-pressed={current === option.value}
 					class="flex-1 rounded-md py-1.5 text-xs font-semibold transition-colors {current ===
 					option.value
-						? 'bg-accent text-white shadow-sm'
-						: 'text-gray-500 hover:bg-gray-100'}"
+						? 'bg-accent text-on-accent shadow-sm'
+						: 'text-muted hover:bg-well'}"
 				>
 					{option.label}
 				</button>
@@ -105,7 +105,7 @@
 {#if bubble}
 	<div class="flex flex-col gap-3 px-1">
 		<div class="flex items-center justify-between">
-			<p class="text-sm font-semibold text-black">Sound effect</p>
+			<p class="text-sm font-semibold text-ink">Sound effect</p>
 			<SfxSwitch />
 		</div>
 
@@ -137,9 +137,9 @@
 
 		{#if sfx}
 			{#if !bubble.en_text?.trim()}
-				<p class="text-xs text-amber-600">Type the English sound above to see it on the page.</p>
+				<p class="text-xs text-warn">Type the English sound above to see it on the page.</p>
 			{:else}
-				<p class="text-xs text-gray-500">Press Enter in the text above to start a new line.</p>
+				<p class="text-xs text-muted">Press Enter in the text above to start a new line.</p>
 			{/if}
 			{@render choices('Fill', FILLS, currentFill(sfx), (fill) => choose(withFill(sfx, fill)))}
 			{#if sfx.fill === 'tone'}

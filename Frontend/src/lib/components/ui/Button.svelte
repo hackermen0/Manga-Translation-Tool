@@ -31,13 +31,13 @@
 	}: Props = $props();
 
 	const buttonVariants = {
-		base: 'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
+		base: 'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium ring-offset-surface transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
 		variants: {
 			default: 'bg-primary text-primary-foreground hover:bg-primary/90',
-			destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive/90',
-			outline: 'border border-slate-800 bg-background hover:bg-[var(--color-accent)]/70 hover:text-black',
+			destructive: 'bg-red-700 text-white hover:bg-red-800',
+			outline: 'border border-primary hover:bg-[var(--color-accent)]/70 hover:text-black',
 			secondary: 'bg-[var(--color-accent)] text-black',
-			ghost: 'hover:bg-[var(--color-accent)]/70 hover:text-[var(--color-accent)]-foreground',
+			ghost: 'hover:bg-[var(--color-accent)]/70 hover:text-black',
 			link: 'text-primary underline-offset-4 hover:underline'
 		},
 		sizes: {

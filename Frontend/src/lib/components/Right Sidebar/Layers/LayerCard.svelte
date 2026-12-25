@@ -75,12 +75,12 @@
         onclick={handleSelect}
         class={[
             "w-full border-l-4 flex flex-row justify-between p-3 rounded-r-lg shadow-sm text-sm transition-all cursor-pointer",
-            isSelected ? "bg-accent/10 border-accent ring-1 ring-accent/50" : "bg-white hover:bg-gray-50 border-1 border-primary-border",
+            isSelected ? "bg-accent/10 border-accent ring-1 ring-accent/50" : "bg-surface hover:bg-sunken border-1 border-primary-border",
             {invisible: isDragging.current}
         ]}
     >
         <div class="flex flex-row gap-3 items-center">
-            <div class="text-gray-400" title={type === 'image' ? "Image Layer" : "Drawing Layer"}>
+            <div class="text-faint" title={type === 'image' ? "Image Layer" : "Drawing Layer"}>
                  {#if type === 'image'}
                     <ImageIcon class="w-4 h-4" />
                  {:else}
@@ -90,28 +90,28 @@
 
             <div class="flex flex-row gap-1 items-center justify-center">
                 {#if !edit}        
-                    <button onclick={(e) => { e.stopPropagation(); layerStateManager.toggleVisibility(layerID); }} class="cursor-pointer p-1 rounded hover:bg-gray-200">
+                    <button onclick={(e) => { e.stopPropagation(); layerStateManager.toggleVisibility(layerID); }} class="cursor-pointer p-1 rounded hover:bg-control">
                         {#if isVisible}
-                            <Eye class="w-4 h-4 text-gray-500 hover:text-black"/>
+                            <Eye class="w-4 h-4 text-muted hover:text-ink"/>
                         {:else}
-                            <EyeOff class="w-4 h-4 text-gray-400 hover:text-black"/>
+                            <EyeOff class="w-4 h-4 text-faint hover:text-ink"/>
                         {/if}
                     </button>
-                    <button onclick={(e) => { e.stopPropagation(); layerStateManager.toggleLocked(layerID); }} class="cursor-pointer p-1 rounded hover:bg-gray-200">
+                    <button onclick={(e) => { e.stopPropagation(); layerStateManager.toggleLocked(layerID); }} class="cursor-pointer p-1 rounded hover:bg-control">
                         {#if isLocked}
-                            <Lock class="w-4 h-4 text-gray-500 hover:text-black"/>
+                            <Lock class="w-4 h-4 text-muted hover:text-ink"/>
                         {:else}
-                            <LockOpen class="w-4 h-4 text-gray-300 hover:text-black"/>
+                            <LockOpen class="w-4 h-4 text-faint hover:text-ink"/>
                         {/if}
                     </button>
                 {:else}
                     <div
-                        class="cursor-grab p-1 hover:bg-gray-100 rounded"
+                        class="cursor-grab p-1 hover:bg-well rounded"
                         bind:this={activatorNode.current}
                         {...attributes.current}
                         {...listeners.current}
                     >
-                        <GripVertical class="w-4 h-4 text-gray-400"/>
+                        <GripVertical class="w-4 h-4 text-faint"/>
                     </div>
                 {/if}
             </div>
@@ -120,20 +120,20 @@
                 <div class="flex-grow">
                      <input
                         type="text"
-                        class="w-full bg-transparent border-b border-transparent hover:border-gray-300 focus:border-accent focus:outline-none px-1 text-gray-700 font-medium truncate"
+                        class="w-full bg-transparent border-b border-transparent hover:border-line-strong focus:border-accent focus:outline-none px-1 text-strong font-medium truncate"
                         bind:value={name} 
                         oninput={handleName}
                         onclick={(e) => e.stopPropagation()} 
                     />
                 </div>
             {:else}
-                 <p class="px-1 text-gray-600 font-medium">{name}</p>
+                 <p class="px-1 text-soft font-medium">{name}</p>
             {/if}
         </div>
 
         <div class="flex flex-row items-center gap-2">
             {#if !edit}
-                <div class="flex items-center gap-1 bg-gray-50 rounded px-1 border border-gray-200">
+                <div class="flex items-center gap-1 bg-sunken rounded px-1 border border-line">
                     <input 
                         type="number" 
                         min="0" 
@@ -143,10 +143,10 @@
                         onclick={(e) => e.stopPropagation()}
                         class="w-8 text-right bg-transparent text-[0.6rem] focus:outline-none"
                     />
-                    <span class="text-xs text-gray-400">%</span>
+                    <span class="text-xs text-faint">%</span>
                 </div>
             {:else}
-                <Button variant={"ghost"} size={"icon"} class="h-8 w-8 text-red-500 hover:bg-red-50 hover:text-red-600" onclick={(e: Event) => { e.stopPropagation(); handleDelete(layerID); }}>
+                <Button variant={"ghost"} size={"icon"} class="h-8 w-8 text-danger hover:bg-danger-soft hover:text-danger" onclick={(e: Event) => { e.stopPropagation(); handleDelete(layerID); }}>
                     <Trash2 class="w-4 h-4"/>
                 </Button>
             {/if}
@@ -156,7 +156,7 @@
     {#if isDragging.current}
         <div class="absolute inset-0 z-10 pointer-events-none">
             <div class="w-full h-full bg-accent/5 rounded-lg border-2 border-accent border-dashed flex items-center justify-center backdrop-blur-[1px]">
-                 <span class="text-accent font-semibold text-sm bg-white/80 px-2 py-1 rounded">Moving {name}</span>
+                 <span class="text-accent font-semibold text-sm bg-surface/80 px-2 py-1 rounded">Moving {name}</span>
             </div>
         </div>
     {/if}

@@ -32,14 +32,14 @@
 
 {#if editorState.activePage && !editorState.activePage.detected}
 	<div
-		class="border-primary-border ring-accent flex h-auto flex-col items-center justify-center gap-6 rounded-lg border-2 bg-white p-6 text-center ring-1"
+		class="border-primary-border ring-accent flex h-auto flex-col items-center justify-center gap-6 rounded-lg border-2 bg-surface p-6 text-center ring-1"
 	>
 		<div class="bg-accent/10 text-accent flex h-16 w-16 items-center justify-center rounded-full">
 			<ScanText class="h-8 w-8" />
 		</div>
 		<div class="flex flex-col gap-2">
-			<h3 class="text-lg font-bold text-black">Detection Required</h3>
-			<p class="max-w-[280px] text-sm text-gray-500">
+			<h3 class="text-lg font-bold text-ink">Detection Required</h3>
+			<p class="max-w-[280px] text-sm text-muted">
 				To redraw (inpaint) speech bubbles, we first need to detect speech bubbles on this page.
 			</p>
 		</div>
@@ -59,17 +59,17 @@
 	</div>
 {:else}
 	<div
-		class="border-primary-border ring-accent flex h-auto flex-col gap-5 rounded-lg border-2 bg-white p-4 ring-1"
+		class="border-primary-border ring-accent flex h-auto flex-col gap-5 rounded-lg border-2 bg-surface p-4 ring-1"
 	>
 		<div class="flex flex-col gap-6">
 			<div class="ml-1 flex flex-row items-center gap-4">
 				<Eraser class="text-accent h-5 w-5" />
-				<p class="font-semibold text-black">Redrawing (Inpainting)</p>
+				<p class="font-semibold text-ink">Redrawing (Inpainting)</p>
 			</div>
 
 			<div class="flex flex-col gap-3">
 				<div class="flex items-center justify-between text-sm">
-					<span class="font-medium text-gray-500">Border Erosion (Dilation):</span>
+					<span class="font-medium text-muted">Border Erosion (Dilation):</span>
 					<span class="text-accent font-bold">{borderErosion}</span>
 				</div>
 				<input
@@ -97,7 +97,7 @@
 
 				<Button
 					variant="outline"
-					class="border-accent hover:text-accent/70 flex w-full items-center justify-center gap-3 text-black shadow-md hover:bg-purple-500/10"
+					class="border-accent hover:text-accent/70 flex w-full items-center justify-center gap-3 text-ink shadow-md hover:bg-accent/20"
 					onclick={handleAutoClearSFX}
 					disabled={editorState.isProcessing}
 				>
@@ -111,13 +111,13 @@
 				</Button>
 			</div>
 
-			<Separator.Root orientation="horizontal" class="h-[2px] w-full shrink-0 bg-gray-200" />
+			<Separator.Root orientation="horizontal" class="h-[2px] w-full shrink-0 bg-control" />
 
 			<div class="flex flex-col gap-3 px-1 text-sm">
 				<div class="flex justify-between">
-					<span class="font-medium text-gray-500">Inpainting Status:</span>
+					<span class="font-medium text-muted">Inpainting Status:</span>
 					<span
-						class={`font-semibold ${editorState.activePage?.inpaintedUrl ? 'text-green-600' : 'text-amber-500'}`}
+						class={`font-semibold ${editorState.activePage?.inpaintedUrl ? 'text-ok' : 'text-warn'}`}
 					>
 						{editorState.activePage?.inpaintedUrl ? 'Completed' : 'Not Run Yet'}
 					</span>

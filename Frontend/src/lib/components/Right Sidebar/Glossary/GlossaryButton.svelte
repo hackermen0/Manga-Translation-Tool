@@ -31,7 +31,7 @@
   </Dialog.Trigger>
   <Dialog.Portal>
     <Dialog.Overlay class="fixed inset-0 z-50 bg-black/40 data-[state=open]:animate-in data-[state=closed]:animate-out" />
-    <Dialog.Content class="fixed left-1/2 top-1/2 z-50 w-[90vw] max-w-3xl -translate-x-1/2 -translate-y-1/2 rounded-lg bg-white p-6 shadow-lg data-[state=open]:animate-in data-[state=closed]:animate-out">
+    <Dialog.Content class="fixed left-1/2 top-1/2 z-50 w-[90vw] max-w-3xl -translate-x-1/2 -translate-y-1/2 rounded-lg bg-surface p-6 shadow-lg data-[state=open]:animate-in data-[state=closed]:animate-out">
       <Dialog.Title class="text-lg font-semibold mb-2">
         <div class="flex flex-col gap-2">
           <p>Glossary</p>
@@ -46,29 +46,29 @@
             </Button>
           </div>
         </div>
-        <Separator.Root orientation="horizontal" class="w-full h-[2px] shrink-0 bg-gray-200 mt-4 mb-4" />
+        <Separator.Root orientation="horizontal" class="w-full h-[2px] shrink-0 bg-control mt-4 mb-4" />
       </Dialog.Title>
 
-      <Dialog.Description class="text-sm text-foreground-alt mb-4 space-y-2">
+      <Dialog.Description class="text-sm mb-4 space-y-2">
         <div class="flex flex-col gap-3">
           <div class="flex flex-col gap-3">
             <p class="font-semibold">Add New Entry</p>
             <div class="flex flex-row gap-2">
-              <input type="text" placeholder="Original Word" bind:value={originalGlossary} class="w-full px-3 border-2 border-gray-200 rounded-md" />
-              <input type="text" placeholder="Translation" bind:value={translatedGlossary} class="w-full px-3 border-2 border-gray-200 rounded-md" />
+              <input type="text" placeholder="Original Word" bind:value={originalGlossary} class="w-full px-3 border-2 border-line rounded-md" />
+              <input type="text" placeholder="Translation" bind:value={translatedGlossary} class="w-full px-3 border-2 border-line rounded-md" />
               <Button onclick={handleGlossaryAdd}>
                 <Plus />
               </Button>
             </div>
           </div>
 
-          <Separator.Root orientation="horizontal" class="w-full h-[2px] shrink-0 bg-gray-200 mt-4 mb-4" />
+          <Separator.Root orientation="horizontal" class="w-full h-[2px] shrink-0 bg-control mt-4 mb-4" />
 
           <div>
             <p class="font-semibold text-sm">Glossary Entries ({glossaryEntries})</p>
             <div class="w-full flex justify-center items-center mt-6">
               {#if glossaryEntries <= 0}
-                <p class="text-gray-400">No entries yet. Add your first glossary entry above.</p>
+                <p class="text-faint">No entries yet. Add your first glossary entry above.</p>
               {:else}
                 <div class="flex flex-col gap-2 w-full">
                     {#each glossaryStateManager.glossaryList as glossary (glossary.id)}

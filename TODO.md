@@ -29,7 +29,7 @@ Most wrong meanings start as misread Japanese. The translator only gets the text
 - [ ] **Let Gemini see the page along with the text**, so it can correct misread words. Tested on 25 December 2026 with Gemini Helium: of the 19 lines that were wrong, text only fixed 4 and text plus the page fixed all 19.
   - [x] Try it on the 7 pages
   - [x] Add it to the app, off until turned on in Settings
-  - [ ] Keep names spelled the same on every page (the test gave both "Akkun" and "Ak-kun"). Part of section 7
+  - [ ] Keep names spelled the same on every page (the test gave both "Akkun" and "Ak-kun"). Part of section 8
 - [x] **Check the cheaper requests on a whole chapter.** Compared on 25 December 2026, one run each, 57 lines judged by one reviewer against the art:
 
   | Version | Right | Weak | Wrong | Cost of 7 pages |
@@ -70,8 +70,44 @@ Most wrong meanings start as misread Japanese. The translator only gets the text
 - [ ] Warn when text is too small to read (some was 6 px) and suggest larger scans
 - [ ] Warn about text overflow and missing translations before exporting ([ideas](docs/qc-tab-ideas.md))
 
-## 6. Later
+## 6. Panels, layers and Photoshop export
 
+A good PSD file needs a page that is already split into parts, so these go in order. Today the Layers panel is a flat list that is not saved with the chapter, and the export ignores it.
+
+- [ ] **Panels.** Find the panels of each page, and let the user draw, move, split and delete them
+  - [ ] Handle slanted panels, art that runs to the page edge, and pages without clear borders
+  - [ ] Find them automatically. Manga109-s marks the panels on its pages, so our own model is possible; try simpler rules on the borders first
+- [ ] **Layers as a tree:** page, then panels, then the bubbles and sound effects in each
+
+  ```
+  Page
+    Panel 1
+      Bubble: "Let's go!"
+      Sound effect: FLINCH
+    Panel 2
+    Not in a panel
+    Redrawing
+    Cleaned page
+    Original page
+  ```
+
+  - [ ] Put each bubble in the panel that holds most of it. Those that cross borders can be moved by hand
+  - [ ] Choosing a layer selects it on the page, and the other way round
+  - [ ] Hide, lock, rename and reorder layers and whole panels, with undo
+  - [ ] Save the layers with the chapter, and make the export follow them
+- [ ] **PSD export**, with the same groups as the layers panel
+  - [ ] Separate layers for the original, the cleaned page and the redrawing
+  - [ ] Dialogue as real text that can still be edited, with its font, size and border. Sound effects as pictures, because their hand-drawn look is not a Photoshop text style
+  - [ ] Look for a library that writes PSD files with editable text, and check its licence
+  - [ ] Open the files in Photoshop and in a free program (Photopea, Krita or GIMP), and compare them with the PNG export
+- [ ] Use the panels elsewhere too: a better reading order, captions that stop at a panel's edge, and working out who is speaking (section 8)
+
+## 7. Later
+
+- [x] **Dark mode.** System, Light and Dark in Settings now work on every screen, with each of the six themes
+  - [x] Dark colours for each of the six themes
+  - [x] Replace the colours written straight into the components (over 400 places) with the theme's own
+  - [x] Keep the page itself unchanged, and check that text, bubble outlines and tools are easy to see on the dark background
 - [ ] **Other translation providers** besides Gemini, such as OpenAI, Claude or DeepL, each with its own key and models in Settings
 - [ ] Encrypt saved API keys with the system's own key store (they are plain text in the user's settings folder today)
 - [ ] Monthly spending limit in Settings, which stops requests when it is reached
@@ -81,7 +117,7 @@ Most wrong meanings start as misread Japanese. The translator only gets the text
 - [ ] Paid image models for redrawing sound effects, as an option in Settings: off by default, showing the price and what is sent
 - [ ] Train on webtoons and coloured manga
 
-## 7. Context-aware translation
+## 8. Context-aware translation
 
 The translator should know who is speaking, to whom, and what happened before, in this chapter and earlier ones. Gemini Helium got all 19 wrong lines right when it saw the page and had room to think, so what it is given matters more than the model.
 
@@ -103,7 +139,7 @@ Possible starting points, checked on 25 December 2026:
 - [Manga109Dialog](https://github.com/manga109/public-annotations) has 132,692 pairs of speaker and text, under CC BY 4.0, for training our own model. The pages come separately, from Manga109-s
 - Plan: train our own on Manga109-s. Its annotations mark faces and bodies with the name of each character, which covers recognising them, and Manga109Dialog covers who says what
 
-## 8. Publish the models on Hugging Face
+## 9. Publish the models on Hugging Face
 
 Under a Bubblewright organisation, so people who find the models find the app too.
 
@@ -123,7 +159,7 @@ Under a Bubblewright organisation, so people who find the models find the app to
 - [ ] A free online demo (Hugging Face Space) where people can try a page in the browser
 - [x] Upload the converted [Japanese reader](https://huggingface.co/bubblewright/manga-ocr-onnx), crediting kha-white (Apache-2.0), and a bubble model that takes any page size. `download_models.py` fetches both from there, with checksums
 
-## 9. Reach more people
+## 10. Reach more people
 
 From comparing Bubblewright with other tools on 25 December 2026. Feature lists only; nobody has judged finished pages side by side yet.
 
@@ -139,7 +175,6 @@ From comparing Bubblewright with other tools on 25 December 2026. Feature lists 
   - [ ] Then remove `main.js`, `desktop/*.js` and Electron from `package.json`
   - [ ] Still missing: an icon, the packaging settings, and a full test
 - [ ] Compare finished pages with Koharu and one other tool: 5 *Pepper&Carrot* pages, no fixes by hand, judged without knowing which tool made which
-- [ ] Photoshop (PSD) export
 - [ ] Translate with a model on the user's own computer, without an API key
 - [ ] Read Korean and Chinese comics (MangaOCR only reads Japanese)
 

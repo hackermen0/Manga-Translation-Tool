@@ -15,14 +15,14 @@
 			{modelSetup.status?.problem}
 		</span>
 		<button
-			class="bg-primary text-primary-foreground focus-visible:ring-primary shrink-0 cursor-pointer rounded-md px-3 py-1.5 font-medium focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+			class="bg-primary text-primary-foreground focus-visible:ring-primary shrink-0 cursor-pointer rounded-md px-3 py-1.5 font-medium focus-visible:ring-2 focus-visible:ring-offset-2 ring-offset-surface focus-visible:outline-none"
 			onclick={() => modelSetup.tryAgain()}
 		>
 			Try again
 		</button>
 	{:else}
 		<span class="whitespace-nowrap">Downloading models</span>
-		<span class="h-2 w-28 overflow-hidden rounded-full bg-gray-300" aria-hidden="true">
+		<span class="h-2 w-28 overflow-hidden rounded-full bg-control-strong" aria-hidden="true">
 			<span
 				class="bg-primary block h-full rounded-full transition-[width] duration-700 ease-out motion-reduce:transition-none"
 				style:width="{modelSetup.percent}%"

@@ -140,11 +140,11 @@
 		<h1 class="text-primary text-base font-semibold">Bubblewright</h1>
 	</header>
 
-	<main class="flex-1 overflow-y-auto bg-gray-100 shadow-inner">
+	<main class="flex-1 overflow-y-auto bg-well shadow-inner">
 		{#if workspaces === null}
 			<div
 				role="status"
-				class="flex h-full flex-col items-center justify-center gap-3 px-6 text-center text-sm text-gray-600"
+				class="flex h-full flex-col items-center justify-center gap-3 px-6 text-center text-sm text-soft"
 			>
 				<Loader2 class="text-primary h-6 w-6 animate-spin" />
 				{#if failedAttempts < ATTEMPTS_BEFORE_WARNING}
@@ -159,28 +159,28 @@
 		{:else}
 			<div class="mx-auto max-w-6xl px-6 py-8">
 				<h2 class="text-primary text-xl font-semibold">Workspaces</h2>
-				<p class="mt-1 text-sm text-gray-600">
+				<p class="mt-1 text-sm text-soft">
 					{workspaces.length === 0
 						? 'Add the pages of a chapter to create your first workspace.'
 						: 'Open a saved chapter, or add pages to start a new one.'}
 				</p>
 				{#if error}
-					<p role="alert" class="mt-3 text-sm text-red-700">{error}</p>
+					<p role="alert" class="mt-3 text-sm text-danger">{error}</p>
 				{/if}
 
 				<div class="mt-6 grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-6">
 					<button
-						class="focus-visible:ring-primary flex aspect-[5/7] cursor-pointer flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed p-4 text-center transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none
+						class="focus-visible:ring-primary flex aspect-[5/7] cursor-pointer flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed p-4 text-center transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 ring-offset-surface focus-visible:outline-none
 						{isDraggingFiles
 							? 'border-primary bg-accent/40'
-							: 'hover:border-primary hover:bg-accent/20 border-gray-400 bg-white'}"
+							: 'hover:border-primary hover:bg-accent/20 border-line-heavy bg-surface'}"
 						onclick={() => fileInput?.click()}
 					>
 						<Plus class="text-primary h-7 w-7" />
 						<span class="text-primary text-sm font-semibold">
 							{isDraggingFiles ? 'Drop to add pages' : 'New workspace'}
 						</span>
-						<span class="text-xs text-gray-600">
+						<span class="text-xs text-soft">
 							Choose pages or drop them here. PNG, JPG or WebP.
 						</span>
 					</button>
@@ -193,7 +193,7 @@
 							title={ws.name}
 						>
 							<span
-								class="group-hover:ring-accent group-focus-visible:ring-primary relative flex aspect-[5/7] w-full items-center justify-center overflow-hidden rounded-md bg-white ring-1 ring-gray-300 transition-shadow group-hover:shadow-lg group-hover:ring-4 group-focus-visible:ring-4"
+								class="group-hover:ring-accent group-focus-visible:ring-primary relative flex aspect-[5/7] w-full items-center justify-center overflow-hidden rounded-md bg-surface ring-1 ring-line-strong transition-shadow group-hover:shadow-lg group-hover:ring-4 group-focus-visible:ring-4"
 							>
 								{#if ws.cover_url}
 									<img
@@ -203,16 +203,16 @@
 										class="h-full w-full object-cover object-top"
 									/>
 								{:else}
-									<ImageOff class="h-7 w-7 text-gray-400" />
+									<ImageOff class="h-7 w-7 text-faint" />
 								{/if}
 								{#if openingId === ws.workspace_id}
-									<span class="absolute inset-0 flex items-center justify-center bg-white/70">
+									<span class="absolute inset-0 flex items-center justify-center bg-surface/70">
 										<Loader2 class="text-primary h-6 w-6 animate-spin" />
 									</span>
 								{/if}
 							</span>
 							<span class="text-primary mt-3 w-full truncate text-sm font-semibold">{ws.name}</span>
-							<span class="mt-0.5 flex w-full justify-between gap-2 text-xs text-gray-600">
+							<span class="mt-0.5 flex w-full justify-between gap-2 text-xs text-soft">
 								<span class="truncate">{editedAgo(ws.updated_at)}</span>
 								<span class="shrink-0">{pageCount(ws.pages_count)}</span>
 							</span>

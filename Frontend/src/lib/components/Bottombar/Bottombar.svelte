@@ -10,13 +10,13 @@
 </script>
 
 <div class="px-4 flex h-full w-full flex-row justify-between">
-	<div class="my-auto space-x-3 text-sm text-black">
+	<div class="my-auto space-x-3 text-sm text-ink">
 		<Settings />
 	</div>
 	<div class="my-auto">
 		<Magnifier />
 	</div>
-	<div class="my-auto space-x-3 text-sm text-gray-500">
+	<div class="my-auto space-x-3 text-sm text-muted">
 		<span>Page {currentPageNumber} of {editorState.pages.length}</span>
 		<span>•</span>
 		<span>Auto Save: On</span>

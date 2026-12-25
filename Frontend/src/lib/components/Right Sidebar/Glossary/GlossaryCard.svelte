@@ -8,7 +8,7 @@
 
 </script>
 
-<div class="w-full p-3 border-2 border-gray-200 rounded-lg flex flex-row justify-between items-center">
+<div class="w-full p-3 border-2 border-line rounded-lg flex flex-row justify-between items-center">
     <div class="flex flex-row gap-2">
         <p>{originalGlossary}</p>
         <MoveRight class="w-10 h-5"/>

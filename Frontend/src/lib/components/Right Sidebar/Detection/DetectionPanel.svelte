@@ -30,12 +30,12 @@
 </script>
 
 <div
-	class="border-primary-border ring-accent flex h-auto flex-col gap-5 rounded-lg border-2 bg-white p-4 ring-1"
+	class="border-primary-border ring-accent flex h-auto flex-col gap-5 rounded-lg border-2 bg-surface p-4 ring-1"
 >
 	<div class="flex flex-col gap-6">
 		<div class="ml-1 flex flex-row items-center gap-4">
 			<ScanText class="text-accent h-5 w-5" />
-			<p class="font-semibold text-black">Speech Bubble Detection</p>
+			<p class="font-semibold text-ink">Speech Bubble Detection</p>
 		</div>
 
 		<div class="flex flex-col gap-3">
@@ -54,7 +54,7 @@
 
 			<Button
 				variant="outline"
-				class="border-accent hover:text-accent/70 flex w-full items-center justify-center gap-3 text-black shadow-md hover:bg-purple-500/10"
+				class="border-accent hover:text-accent/70 flex w-full items-center justify-center gap-3 text-ink shadow-md hover:bg-accent/20"
 				onclick={handleDetectSFXClick}
 				disabled={editorState.isProcessing}
 			>
@@ -68,22 +68,22 @@
 			</Button>
 		</div>
 
-		<Separator.Root orientation="horizontal" class="h-[2px] w-full shrink-0 bg-gray-200" />
+		<Separator.Root orientation="horizontal" class="h-[2px] w-full shrink-0 bg-control" />
 
 		<div class="flex flex-col gap-3 px-1 text-sm">
 			<div class="flex justify-between">
-				<span class="font-medium text-gray-500">Detection Status:</span>
-				<span class={`font-semibold ${isDetected ? 'text-green-600' : 'text-amber-500'}`}>
+				<span class="font-medium text-muted">Detection Status:</span>
+				<span class={`font-semibold ${isDetected ? 'text-ok' : 'text-warn'}`}>
 					{isDetected ? 'Detected' : 'Not Run Yet'}
 				</span>
 			</div>
 			<div class="flex justify-between">
-				<span class="font-medium text-gray-500">Total Bubbles:</span>
-				<span class="font-semibold text-black">{totalBubbles}</span>
+				<span class="font-medium text-muted">Total Bubbles:</span>
+				<span class="font-semibold text-ink">{totalBubbles}</span>
 			</div>
 			{#if bubbles.some((b) => b.id === editorState.activeBubbleId)}
 				<div class="flex justify-between">
-					<span class="font-medium text-gray-500">Selected:</span>
+					<span class="font-medium text-muted">Selected:</span>
 					<SfxSwitch />
 				</div>
 			{/if}

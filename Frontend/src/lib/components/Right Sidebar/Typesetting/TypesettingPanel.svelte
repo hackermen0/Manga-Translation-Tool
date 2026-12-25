@@ -288,14 +288,14 @@
 
 {#if editorState.activePage && !editorState.activePage.detected}
 	<div
-		class="border-primary-border ring-accent flex h-auto flex-col items-center justify-center gap-6 rounded-lg border-2 bg-white p-6 text-center ring-1"
+		class="border-primary-border ring-accent flex h-auto flex-col items-center justify-center gap-6 rounded-lg border-2 bg-surface p-6 text-center ring-1"
 	>
 		<div class="bg-accent/10 text-accent flex h-16 w-16 items-center justify-center rounded-full">
 			<ScanText class="h-8 w-8" />
 		</div>
 		<div class="flex flex-col gap-2">
-			<h3 class="text-lg font-bold text-black">Detection Required</h3>
-			<p class="max-w-[280px] text-sm text-gray-500">
+			<h3 class="text-lg font-bold text-ink">Detection Required</h3>
+			<p class="max-w-[280px] text-sm text-muted">
 				To typeset translated text, we first need to detect speech bubbles on this page.
 			</p>
 		</div>
@@ -315,14 +315,14 @@
 	</div>
 {:else}
 	<div
-		class="border-primary-border ring-accent flex h-auto flex-col gap-5 rounded-lg border-2 bg-white p-4 ring-1"
+		class="border-primary-border ring-accent flex h-auto flex-col gap-5 rounded-lg border-2 bg-surface p-4 ring-1"
 	>
 		<div class="flex flex-col gap-5">
 			<!-- Header -->
 			<div class="flex flex-row items-center justify-between">
 				<div class="ml-1 flex flex-row items-center gap-4">
 					<Type class="text-accent h-5 w-5" />
-					<p class="font-semibold text-black">Typesetting Panel</p>
+					<p class="font-semibold text-ink">Typesetting Panel</p>
 				</div>
 				<div class="flex flex-row gap-2">
 					<Button
@@ -345,34 +345,34 @@
 			</div>
 			<!-- Bubble Counter -->
 			<div class="flex w-full flex-row justify-between px-1">
-				<p class="text-sm font-semibold text-black">Speech Bubbles</p>
-				<p class="text-sm font-semibold text-black">
+				<p class="text-sm font-semibold text-ink">Speech Bubbles</p>
+				<p class="text-sm font-semibold text-ink">
 					{totalBubbles > 0 ? activeBubbleIndex + 1 : 0} of {totalBubbles}
 				</p>
 			</div>
-			<Separator.Root orientation="horizontal" class="h-[2px] w-full shrink-0 bg-gray-200" />
+			<Separator.Root orientation="horizontal" class="h-[2px] w-full shrink-0 bg-control" />
 			{#if activeBubble && editorState.activePage && activeBubbleIndex >= 0}
 				{@const typeset = activeBubble.typeset ?? DEFAULT_TYPESET_STYLE}
 				<!-- English Text -->
 				<div class="flex flex-col gap-2 px-1">
-					<p class="text-sm font-semibold text-black">English Text</p>
+					<p class="text-sm font-semibold text-ink">English Text</p>
 					<textarea
 						bind:value={editorState.activePage.bubbles[activeBubbleIndex].en_text}
 						onfocus={handleTextFocus}
 						oninput={handleTextInput}
 						onblur={handleTextBlur}
-						class="border-primary-border focus:outline-accent focus:ring-accent w-full resize-none rounded-lg border bg-white px-3 py-2 text-start text-sm text-black focus:ring-1"
+						class="border-primary-border focus:outline-accent focus:ring-accent w-full resize-none rounded-lg border bg-surface px-3 py-2 text-start text-sm text-ink focus:ring-1"
 						rows="3"
 						placeholder="Enter English text..."
 					></textarea>
 				</div>
-				<Separator.Root orientation="horizontal" class="h-[2px] w-full shrink-0 bg-gray-200" />
+				<Separator.Root orientation="horizontal" class="h-[2px] w-full shrink-0 bg-control" />
 				<SfxStyleSection />
-				<Separator.Root orientation="horizontal" class="h-[2px] w-full shrink-0 bg-gray-200" />
+				<Separator.Root orientation="horizontal" class="h-[2px] w-full shrink-0 bg-control" />
 				<!-- Font Family -->
 				<div class="flex flex-col gap-2 px-1">
 					<div class="flex items-center justify-between">
-						<p class="text-sm font-semibold text-black">Font Family</p>
+						<p class="text-sm font-semibold text-ink">Font Family</p>
 						<Button
 							variant="outline"
 							size="sm"
@@ -404,7 +404,7 @@
 								endStyleChange();
 							}
 						}}
-						class="border-primary-border focus:outline-accent focus:ring-accent w-full rounded-lg border bg-white px-3 py-2 text-sm text-black focus:ring-1"
+						class="border-primary-border focus:outline-accent focus:ring-accent w-full rounded-lg border bg-surface px-3 py-2 text-sm text-ink focus:ring-1"
 					>
 						{#each fontOptions as font}
 							<option value={font.value} style="font-family: '{font.value}', sans-serif;"
@@ -417,16 +417,16 @@
 							class="border-accent/20 bg-accent/5 mt-1 flex flex-col gap-1.5 rounded-lg border p-3 text-xs shadow-inner"
 						>
 							<div class="flex items-center justify-between">
-								<span class="font-semibold text-gray-500">Style:</span>
-								<span class="font-medium text-black">{selectedFontMetadata.styleType}</span>
+								<span class="font-semibold text-muted">Style:</span>
+								<span class="font-medium text-ink">{selectedFontMetadata.styleType}</span>
 							</div>
 							<div class="flex items-center justify-between">
-								<span class="font-semibold text-gray-500">Purpose:</span>
-								<span class="text-right font-medium text-black">{selectedFontMetadata.purpose}</span
+								<span class="font-semibold text-muted">Purpose:</span>
+								<span class="text-right font-medium text-ink">{selectedFontMetadata.purpose}</span
 								>
 							</div>
 							<div class="flex items-center justify-between">
-								<span class="font-semibold text-gray-500">Tone:</span>
+								<span class="font-semibold text-muted">Tone:</span>
 								<span class="text-accent font-medium">{selectedFontMetadata.tone}</span>
 							</div>
 						</div>
@@ -437,8 +437,8 @@
 				<!-- Font Size + Auto-Fit -->
 				<div class="flex flex-col gap-2 px-1">
 					<div class="flex items-center justify-between">
-						<p class="text-sm font-semibold text-black">Font Size</p>
-						<label class="flex items-center gap-2 text-xs text-gray-500">
+						<p class="text-sm font-semibold text-ink">Font Size</p>
+						<label class="flex items-center gap-2 text-xs text-muted">
 							<input
 								type="checkbox"
 								checked={typeset.autoFit}
@@ -507,7 +507,7 @@
 									handleTextInput();
 								}
 							}}
-							class="border-primary-border w-16 rounded-lg border bg-white px-2 py-1 text-center text-sm text-black disabled:opacity-40"
+							class="border-primary-border w-16 rounded-lg border bg-surface px-2 py-1 text-center text-sm text-ink disabled:opacity-40"
 						/>
 					</div>
 				</div>
@@ -516,7 +516,7 @@
 					<!-- Font Weight Slider -->
 					<div class="flex flex-1 flex-col gap-2">
 						<div class="flex items-center justify-between">
-							<p class="text-sm font-semibold text-black">Weight</p>
+							<p class="text-sm font-semibold text-ink">Weight</p>
 							<span class="text-accent text-xs font-bold"
 								>{typeset.fontWeight === 'bold'
 									? 700
@@ -555,7 +555,7 @@
 					</div>
 					<!-- Text Color -->
 					<div class="flex flex-1 flex-col gap-2">
-						<p class="text-sm font-semibold text-black">Text Color</p>
+						<p class="text-sm font-semibold text-ink">Text Color</p>
 						<div class="flex items-center gap-2">
 							<input
 								type="color"
@@ -575,17 +575,17 @@
 										handleStyleChange();
 									}
 								}}
-								class="h-9 w-9 cursor-pointer rounded-lg border-2 border-gray-200 p-0.5"
+								class="h-9 w-9 cursor-pointer rounded-lg border-2 border-line p-0.5"
 							/>
-							<span class="text-xs font-medium text-gray-500">{typeset.fontColor}</span>
+							<span class="text-xs font-medium text-muted">{typeset.fontColor}</span>
 						</div>
 					</div>
 				</div>
 				<!-- Text Border Section -->
 				<div class="flex flex-col gap-3 px-1">
 					<div class="flex items-center justify-between">
-						<p class="text-sm font-semibold text-black">Text Border</p>
-						<label class="flex cursor-pointer items-center gap-2 text-xs text-gray-500 select-none">
+						<p class="text-sm font-semibold text-ink">Text Border</p>
+						<label class="flex cursor-pointer items-center gap-2 text-xs text-muted select-none">
 							<input
 								type="checkbox"
 								checked={typeset.outline ?? false}
@@ -613,7 +613,7 @@
 					{#if typeset.outline}
 						{#if typeset.writingMode !== 'vertical'}
 							<label
-								class="flex cursor-pointer items-center justify-between text-xs font-semibold text-gray-500 select-none"
+								class="flex cursor-pointer items-center justify-between text-xs font-semibold text-muted select-none"
 								title="For text over the artwork. Turn it off to keep the text inside its region."
 							>
 								Spread wider than the region
@@ -635,7 +635,7 @@
 							<!-- Border Size Slider -->
 							<div class="flex flex-1 flex-col gap-1.5">
 								<div class="flex items-center justify-between">
-									<span class="text-xs font-semibold text-gray-500">Border Size</span>
+									<span class="text-xs font-semibold text-muted">Border Size</span>
 									<span class="text-accent text-xs font-bold">{typeset.outlineWidth ?? 2}px</span>
 								</div>
 								<div class="flex items-center gap-2">
@@ -667,7 +667,7 @@
 
 							<!-- Border Color Picker -->
 							<div class="flex flex-col gap-1.5">
-								<span class="text-xs font-semibold text-gray-500">Border Color</span>
+								<span class="text-xs font-semibold text-muted">Border Color</span>
 								<div class="flex items-center gap-2">
 									<input
 										type="color"
@@ -687,9 +687,9 @@
 												handleStyleChange();
 											}
 										}}
-										class="h-8 w-8 cursor-pointer rounded-lg border border-gray-200 p-0.5"
+										class="h-8 w-8 cursor-pointer rounded-lg border border-line p-0.5"
 									/>
-									<span class="text-xs font-medium text-gray-500"
+									<span class="text-xs font-medium text-muted"
 										>{typeset.outlineColor ?? '#ffffff'}</span
 									>
 								</div>
@@ -701,9 +701,9 @@
 				<div class="flex flex-row gap-3 px-1">
 					<!-- Alignment -->
 					<div class="flex flex-1 flex-col gap-2">
-						<p class="text-sm font-semibold text-black">Alignment</p>
+						<p class="text-sm font-semibold text-ink">Alignment</p>
 						<div
-							class="border-primary-border flex h-10 flex-row items-center rounded-lg border-2 bg-gray-50 p-0.5"
+							class="border-primary-border flex h-10 flex-row items-center rounded-lg border-2 bg-sunken p-0.5"
 						>
 							{#each [{ value: 'left', icon: AlignLeft }, { value: 'center', icon: AlignCenter }, { value: 'right', icon: AlignRight }] as alignOpt}
 								{@const Icon = alignOpt.icon}
@@ -725,7 +725,7 @@
 									class="flex h-full flex-1 items-center justify-center rounded-md text-sm transition-colors {typeset.textAlign ===
 									alignOpt.value
 										? 'bg-accent/15 text-accent font-bold'
-										: 'text-gray-500 hover:bg-gray-200'}"
+										: 'text-muted hover:bg-control'}"
 									title="Align {alignOpt.value}"
 								>
 									<Icon class="h-4 w-4" />
@@ -736,9 +736,9 @@
 
 					<!-- Formatting -->
 					<div class="flex w-20 flex-col gap-2">
-						<p class="text-center text-sm font-semibold text-black">Style</p>
+						<p class="text-center text-sm font-semibold text-ink">Style</p>
 						<div
-							class="border-primary-border flex h-10 flex-row items-center justify-center rounded-lg border-2 bg-gray-50 p-0.5"
+							class="border-primary-border flex h-10 flex-row items-center justify-center rounded-lg border-2 bg-sunken p-0.5"
 						>
 							<button
 								onclick={() => {
@@ -760,7 +760,7 @@
 								class="flex h-full w-full items-center justify-center rounded-md text-sm transition-colors {typeset.fontStyle ===
 								'italic'
 									? 'bg-accent/15 text-accent font-bold'
-									: 'text-gray-500 hover:bg-gray-200'}"
+									: 'text-muted hover:bg-control'}"
 								title="Italic"
 							>
 								<Italic class="h-4 w-4" />
@@ -771,8 +771,8 @@
 
 				<!-- Writing Mode -->
 				<div class="flex flex-col gap-2 px-1">
-					<p class="text-sm font-semibold text-black">Writing Mode</p>
-					<div class="border-primary-border flex flex-row rounded-lg border-2 bg-gray-50 p-0.5">
+					<p class="text-sm font-semibold text-ink">Writing Mode</p>
+					<div class="border-primary-border flex flex-row rounded-lg border-2 bg-sunken p-0.5">
 						<button
 							onclick={() => {
 								if (editorState.activePage && activeBubbleIndex >= 0) {
@@ -790,8 +790,8 @@
 							}}
 							class="flex-1 rounded-md py-1.5 text-xs font-semibold transition-colors {(typeset.writingMode ??
 								'horizontal') === 'horizontal'
-								? 'bg-accent text-white shadow-sm'
-								: 'text-gray-500 hover:bg-gray-100'}"
+								? 'bg-accent text-on-accent shadow-sm'
+								: 'text-muted hover:bg-well'}"
 						>
 							Horizontal (Standard)
 						</button>
@@ -812,8 +812,8 @@
 							}}
 							class="flex-1 rounded-md py-1.5 text-xs font-semibold transition-colors {(typeset.writingMode ??
 								'horizontal') === 'vertical'
-								? 'bg-accent text-white shadow-sm'
-								: 'text-gray-500 hover:bg-gray-100'}"
+								? 'bg-accent text-on-accent shadow-sm'
+								: 'text-muted hover:bg-well'}"
 						>
 							Vertical (Manga)
 						</button>
@@ -822,7 +822,7 @@
 				<!-- Line Height -->
 				<div class="flex flex-col gap-2 px-1">
 					<div class="flex items-center justify-between">
-						<p class="text-sm font-semibold text-black">Line Height</p>
+						<p class="text-sm font-semibold text-ink">Line Height</p>
 						<span class="text-accent text-sm font-bold">{typeset.lineHeight.toFixed(1)}</span>
 					</div>
 					<input
@@ -852,7 +852,7 @@
 				<!-- Letter Spacing -->
 				<div class="flex flex-col gap-2 px-1">
 					<div class="flex items-center justify-between">
-						<p class="text-sm font-semibold text-black">Letter Spacing</p>
+						<p class="text-sm font-semibold text-ink">Letter Spacing</p>
 						<span class="text-accent text-sm font-bold">{typeset.letterSpacing.toFixed(1)}px</span>
 					</div>
 					<input
@@ -880,15 +880,15 @@
 					/>
 				</div>
 				{/if}
-				<Separator.Root orientation="horizontal" class="h-[2px] w-full shrink-0 bg-gray-200" />
+				<Separator.Root orientation="horizontal" class="h-[2px] w-full shrink-0 bg-control" />
 				<!-- Position Offset -->
 				<div class="flex flex-col gap-2 px-1">
 					<div class="flex items-center gap-2">
-						<Move class="h-4 w-4 text-gray-500" />
-						<p class="text-sm font-semibold text-black">Position Offset</p>
+						<Move class="h-4 w-4 text-muted" />
+						<p class="text-sm font-semibold text-ink">Position Offset</p>
 					</div>
 					<div class="flex flex-row gap-3">
-						<label class="flex flex-1 flex-col gap-1 text-xs text-gray-500">
+						<label class="flex flex-1 flex-col gap-1 text-xs text-muted">
 							<span>X Offset</span>
 							<input
 								type="number"
@@ -908,10 +908,10 @@
 										handleTextInput();
 									}
 								}}
-								class="border-primary-border w-full rounded-lg border bg-white px-2 py-1.5 text-center text-sm text-black"
+								class="border-primary-border w-full rounded-lg border bg-surface px-2 py-1.5 text-center text-sm text-ink"
 							/>
 						</label>
-						<label class="flex flex-1 flex-col gap-1 text-xs text-gray-500">
+						<label class="flex flex-1 flex-col gap-1 text-xs text-muted">
 							<span>Y Offset</span>
 							<input
 								type="number"
@@ -931,17 +931,17 @@
 										handleTextInput();
 									}
 								}}
-								class="border-primary-border w-full rounded-lg border bg-white px-2 py-1.5 text-center text-sm text-black"
+								class="border-primary-border w-full rounded-lg border bg-surface px-2 py-1.5 text-center text-sm text-ink"
 							/>
 						</label>
 					</div>
 				</div>
-				<Separator.Root orientation="horizontal" class="h-[2px] w-full shrink-0 bg-gray-200" />
+				<Separator.Root orientation="horizontal" class="h-[2px] w-full shrink-0 bg-control" />
 				<!-- Action Buttons -->
 				<div class="flex flex-col gap-2">
 					<Button
 						variant="outline"
-						class="border-primary-border text-accent hover:bg-accent/5 hover:border-accent flex w-full flex-row gap-2 border-2"
+						class="border-primary-border text-accent hover:text-ink hover:bg-accent/5 hover:border-accent flex w-full flex-row gap-2 border-2"
 						onclick={() => {
 							if (editorState.activePage && activeBubble) {
 								historyManager.recordState(editorState.activePageId!);
@@ -969,7 +969,7 @@
 					</Button>
 					<Button
 						variant="ghost"
-						class="border-primary-border flex w-full flex-row gap-2 border-2 hover:border-amber-500 hover:bg-amber-50 hover:text-amber-600"
+						class="border-primary-border flex w-full flex-row gap-2 border-2 hover:border-warn hover:bg-warn-soft hover:text-warn"
 						onclick={resetCurrentBubble}
 						disabled={totalBubbles === 0}
 					>
@@ -980,11 +980,11 @@
 			{:else}
 				<div class="flex flex-col items-center gap-3 py-6 text-center">
 					<div
-						class="flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 text-gray-400"
+						class="flex h-12 w-12 items-center justify-center rounded-full bg-well text-faint"
 					>
 						<Type class="h-6 w-6" />
 					</div>
-					<p class="text-sm text-gray-500">No speech bubbles detected on this page.</p>
+					<p class="text-sm text-muted">No speech bubbles detected on this page.</p>
 				</div>
 			{/if}
 		</div>

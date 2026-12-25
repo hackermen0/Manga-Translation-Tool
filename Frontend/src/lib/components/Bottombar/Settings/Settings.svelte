@@ -51,7 +51,7 @@
                         <div>
                             <span class="font-semibold">Settings</span>
                         </div>
-                        <Separator.Root orientation={"horizontal"} class="w-full h-[2px] shrink-0 bg-gray-200"/>
+                        <Separator.Root orientation={"horizontal"} class="w-full h-[2px] shrink-0 bg-control"/>
                         <div class="flex flex-col gap-2 w-full">
                             <span class="font-semibold">Translation</span>
                             <Button
@@ -77,7 +77,7 @@
                                 <ChevronRight/>
                             </Button>
                         </div>
-                        <Separator.Root orientation={"horizontal"} class="w-full h-[2px] shrink-0 bg-gray-200"/>
+                        <Separator.Root orientation={"horizontal"} class="w-full h-[2px] shrink-0 bg-control"/>
                         <div class="flex flex-col gap-2 w-full">
                             <span class="font-semibold">Appearance</span>
                             <div>
@@ -102,14 +102,14 @@
                                 </Popover.Root>
                             </div>
                         </div>
-                        <Separator.Root orientation={"horizontal"} class="w-full h-[2px] shrink-0 bg-gray-200"/>
+                        <Separator.Root orientation={"horizontal"} class="w-full h-[2px] shrink-0 bg-control"/>
                         <div class="flex flex-col gap-2 w-full">
                             <span class="font-semibold">Theme</span>
                                 <Popover.Root>
                                         <Popover.Trigger>
                                             {#snippet child({ props })}
                                                 <Button {...props} class="flex flex-row justify-between w-full m-0" variant={"ghost"}>
-                                                    <div class={`w-8 h-8 rounded-full border-2 border-gray-300 ${themeColorMap[themeState.theme as keyof typeof themeColorMap]}`}></div>
+                                                    <div class={`w-8 h-8 rounded-full border-2 border-line-strong ${themeColorMap[themeState.theme as keyof typeof themeColorMap]}`}></div>
                                                     <ChevronRight/>
                                                 </Button>
                                             {/snippet}
@@ -120,10 +120,10 @@
                                                     {#each themes as theme}
                                                         <Button
                                                             variant={themeState.theme === theme.name ? 'outline' : 'ghost'}
-                                                            class={"hover:bg-gray-200"}
+                                                            class={"hover:bg-control"}
                                                             onclick={() => themeState.setTheme(theme.name as Theme)}
                                                         >
-                                                            <div class={`w-8 h-8 rounded-full border-2 border-gray-300 ${theme.color}`}></div>
+                                                            <div class={`w-8 h-8 rounded-full border-2 border-line-strong ${theme.color}`}></div>
                                                         </Button>
                                                     {/each}
                                                 </div>

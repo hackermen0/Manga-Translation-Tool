@@ -59,9 +59,9 @@
 </script>
 
 <DndContext {sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
-    <div class="flex flex-col overflow-y-auto bg-gray-100 p-4 gap-2 w-full h-full items-center shadow-inner select-none">
+    <div class="flex flex-col overflow-y-auto bg-well p-4 gap-2 w-full h-full items-center shadow-inner select-none">
         {#if pages.length === 0}
-            <div class="flex w-full h-full items-center justify-center text-gray-500 text-sm italic font-medium text-center">
+            <div class="flex w-full h-full items-center justify-center text-muted text-sm italic font-medium text-center">
                 No pages loaded. Upload a chapter to begin.
             </div>
         {:else}
@@ -89,7 +89,7 @@
                         alt={activePage.originalFilename}
                         class="w-full h-auto object-cover rounded-sm bg-white pointer-events-none"
                     />
-                    <div class="bottom-0 w-full text-gray-500 text-xs py-1 px-1 text-center font-bold rounded-b-sm tracking-wider pointer-events-none truncate">
+                    <div class="bottom-0 w-full text-muted text-xs py-1 px-1 text-center font-bold rounded-b-sm tracking-wider pointer-events-none truncate">
                         {activePage.originalFilename}
                     </div>
                 </div>

@@ -112,7 +112,7 @@
 		{/if}
 	</div>
 	{#if confirmDelete === which}
-		<div class="flex flex-col gap-2 rounded-lg border border-red-300 bg-red-50 p-3">
+		<div class="flex flex-col gap-2 rounded-lg border border-danger-line bg-danger-soft p-3">
 			<p>
 				{#if which === 'env'}
 					Delete this key from the {settings?.env_key?.place} file? The rest of the file stays as it
@@ -124,7 +124,7 @@
 				{/if}
 				This can't be undone.
 			</p>
-			<p class="text-xs text-gray-600">
+			<p class="text-xs text-soft">
 				The key itself keeps working. To shut it off for good, delete it in
 				<a
 					class="underline"
@@ -152,11 +152,11 @@
 	<Dialog.Portal>
 		<Dialog.Overlay class="fixed inset-0 z-50 bg-black/40" />
 		<Dialog.Content
-			class="fixed top-1/2 left-1/2 z-50 flex max-h-[90vh] w-[90vw] max-w-xl -translate-x-1/2 -translate-y-1/2 flex-col gap-6 overflow-y-auto rounded-lg bg-white p-6 text-sm text-black shadow-lg"
+			class="fixed top-1/2 left-1/2 z-50 flex max-h-[90vh] w-[90vw] max-w-xl -translate-x-1/2 -translate-y-1/2 flex-col gap-6 overflow-y-auto rounded-lg bg-surface p-6 text-sm text-ink shadow-lg"
 		>
 			<div>
 				<Dialog.Title class="text-lg font-semibold">Translation settings</Dialog.Title>
-				<Dialog.Description class="text-gray-500">
+				<Dialog.Description class="text-muted">
 					Pages are translated by Google Gemini, using your own API key.
 				</Dialog.Description>
 			</div>
@@ -186,7 +186,7 @@
 							)}
 						{:else}
 							<div class="flex items-center gap-2">
-								<CircleAlert class="h-4 w-4 shrink-0 text-amber-600" />
+								<CircleAlert class="h-4 w-4 shrink-0 text-warn" />
 								<p>
 									No key yet.
 									<a
@@ -207,7 +207,7 @@
 							spellcheck="false"
 							aria-label="New Gemini API key"
 							placeholder={hasKey ? 'Paste a different key' : 'Paste your key'}
-							class="border-primary-border focus:ring-accent min-w-0 flex-1 rounded-lg border bg-white px-3 py-2 focus:ring-1 focus:outline-none"
+							class="border-primary-border focus:ring-accent min-w-0 flex-1 rounded-lg border bg-surface px-3 py-2 focus:ring-1 focus:outline-none"
 						/>
 						<Button type="submit" disabled={busy !== '' || !newKey.trim()}>Save key</Button>
 						<Button
@@ -220,7 +220,7 @@
 							Test key
 						</Button>
 					</form>
-					<p class="text-xs text-gray-500">
+					<p class="text-xs text-muted">
 						Saved keys stay on this computer, unencrypted, in
 						<span class="break-all">{settings.stored_in}</span>. They are only sent to Google, and
 						are never put in chapters or exports.
@@ -242,9 +242,9 @@
 								/>
 								<span class="flex-1">
 									{option.name}
-									<span class="block text-xs text-gray-500">{option.about}</span>
+									<span class="block text-xs text-muted">{option.about}</span>
 								</span>
-								<span class="text-right text-xs text-gray-500">
+								<span class="text-right text-xs text-muted">
 									{option.free_tier ? 'Has a free tier' : 'Paid keys only'}
 									<span class="block">
 										about {pageCost(option, settings.send_image, settings.half_price)} a page on a paid key
@@ -276,7 +276,7 @@
 									aria-label="Model ID"
 									placeholder="Model ID, such as gemini-helium"
 									spellcheck="false"
-									class="border-primary-border focus:ring-accent min-w-0 flex-1 rounded-lg border bg-white px-3 py-2 focus:ring-1 focus:outline-none"
+									class="border-primary-border focus:ring-accent min-w-0 flex-1 rounded-lg border bg-surface px-3 py-2 focus:ring-1 focus:outline-none"
 								/>
 								<Button
 									type="submit"
@@ -287,7 +287,7 @@
 							</form>
 						{/if}
 					</div>
-					<p class="text-xs text-gray-500">
+					<p class="text-xs text-muted">
 						Costs are rough and use Google's prices from {settings.prices_checked}.
 						<a
 							class="underline"
@@ -309,7 +309,7 @@
 						/>
 						<span>
 							<span class="font-semibold">Translate at half price, but slower</span>
-							<span class="block text-gray-500">
+							<span class="block text-muted">
 								Google does the work when it has room: usually within a minute or two, sometimes up
 								to 15. If it has none, you are told, and never moved to full price. Free keys don't
 								have this and work as usual.
@@ -332,14 +332,14 @@
 						/>
 						<span>
 							<span class="font-semibold">Send the page image for better translation</span>
-							<span class="block text-gray-500">
+							<span class="block text-muted">
 								Gemini can then correct misread Japanese and see what sound effects describe.
 							</span>
 						</span>
 					</label>
 					{#if settings.send_image || confirmImage}
-						<div class="flex gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3">
-							<TriangleAlert class="h-4 w-4 shrink-0 text-amber-600" />
+						<div class="flex gap-3 rounded-lg border border-warn-line bg-warn-soft p-3">
+							<TriangleAlert class="h-4 w-4 shrink-0 text-warn" />
 							<div class="flex flex-col gap-2">
 								<p>
 									<strong>This costs more.</strong>
@@ -380,7 +380,7 @@
 			{#if result}
 				<p
 					role="status"
-					class="flex items-start gap-2 {result.ok ? 'text-green-700' : 'text-red-700'}"
+					class="flex items-start gap-2 {result.ok ? 'text-ok' : 'text-danger'}"
 				>
 					{#if result.ok}
 						<CircleCheck class="mt-0.5 h-4 w-4 shrink-0" />

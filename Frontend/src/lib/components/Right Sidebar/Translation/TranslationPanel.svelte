@@ -105,14 +105,14 @@
 
 {#if editorState.activePage && !editorState.activePage.detected}
 	<div
-		class="border-primary-border ring-accent flex h-auto flex-col items-center justify-center gap-6 rounded-lg border-2 bg-white p-6 text-center ring-1"
+		class="border-primary-border ring-accent flex h-auto flex-col items-center justify-center gap-6 rounded-lg border-2 bg-surface p-6 text-center ring-1"
 	>
 		<div class="bg-accent/10 text-accent flex h-16 w-16 items-center justify-center rounded-full">
 			<ScanText class="h-8 w-8" />
 		</div>
 		<div class="flex flex-col gap-2">
-			<h3 class="text-lg font-bold text-black">Detection Required</h3>
-			<p class="max-w-[280px] text-sm text-gray-500">
+			<h3 class="text-lg font-bold text-ink">Detection Required</h3>
+			<p class="max-w-[280px] text-sm text-muted">
 				To translate text, we first need to detect speech bubbles on this page.
 			</p>
 		</div>
@@ -132,13 +132,13 @@
 	</div>
 {:else}
 	<div
-		class="border-primary-border ring-accent flex h-auto flex-col gap-5 rounded-lg border-2 bg-white p-4 ring-1"
+		class="border-primary-border ring-accent flex h-auto flex-col gap-5 rounded-lg border-2 bg-surface p-4 ring-1"
 	>
 		<div class="flex flex-col gap-6">
 			<div class="flex flex-row items-center justify-between">
 				<div class="ml-1 flex flex-row items-center gap-4">
 					<Languages class="text-accent h-5 w-5" />
-					<p class="font-semibold text-black">Translation Panel</p>
+					<p class="font-semibold text-ink">Translation Panel</p>
 				</div>
 				<div class="flex flex-row gap-2">
 					<Button
@@ -180,13 +180,13 @@
 				</Button>
 				<Button
 					variant="ghost"
-					class="border-primary-border flex w-full flex-row gap-3 border-2 hover:border-blue-500 hover:bg-blue-50 hover:text-blue-500"
+					class="border-primary-border flex w-full flex-row gap-3 border-2 hover:border-info hover:bg-info-soft hover:text-info"
 					onclick={handleTranslate}
 					disabled={isBusy || !hasOcrText}
 				>
 					{#if editorState.isTranslating}
-						<Loader2 class="h-4 w-4 animate-spin text-blue-500" />
-						<p class="text-blue-500">Translating...</p>
+						<Loader2 class="h-4 w-4 animate-spin text-info" />
+						<p class="text-info">Translating...</p>
 					{:else}
 						<Languages class="h-4 w-4" />
 						<p>Translate All</p>
@@ -195,18 +195,18 @@
 				<GlossaryButton />
 			</div>
 
-			<Separator.Root orientation="horizontal" class="h-[2px] w-full shrink-0 bg-gray-200" />
+			<Separator.Root orientation="horizontal" class="h-[2px] w-full shrink-0 bg-control" />
 
 			<div class="flex w-full flex-row justify-between px-1">
-				<p class="text-sm font-semibold text-black">Speech Bubbles</p>
-				<p class="text-sm font-semibold text-black">
+				<p class="text-sm font-semibold text-ink">Speech Bubbles</p>
+				<p class="text-sm font-semibold text-ink">
 					{totalBubbles > 0 ? activeBubbleIndex + 1 : 0} of {totalBubbles}
 				</p>
 			</div>
 
 			<div class="flex flex-col gap-2 px-1">
 				<div class="flex items-center justify-between">
-					<p class="text-sm font-semibold text-black">Original Text (JA)</p>
+					<p class="text-sm font-semibold text-ink">Original Text (JA)</p>
 					<SfxSwitch />
 				</div>
 				{#if editorState.activePage && activeBubbleIndex >= 0}
@@ -215,7 +215,7 @@
 						onfocus={handleTextFocus}
 						oninput={handleTextInput}
 						onblur={handleTextBlur}
-						class="border-primary-border focus:outline-accent focus:ring-accent w-full resize-none rounded-lg border bg-white px-3 py-2 text-start text-sm text-black focus:ring-1"
+						class="border-primary-border focus:outline-accent focus:ring-accent w-full resize-none rounded-lg border bg-surface px-3 py-2 text-start text-sm text-ink focus:ring-1"
 						rows="3"
 						placeholder="Enter Japanese text..."
 					></textarea>
@@ -223,7 +223,7 @@
 					<textarea
 						value=""
 						disabled
-						class="border-primary-border w-full resize-none rounded-lg border bg-gray-50 px-3 py-2 text-start text-sm text-gray-400"
+						class="border-primary-border w-full resize-none rounded-lg border bg-sunken px-3 py-2 text-start text-sm text-faint"
 						rows="3"
 						placeholder="No speech bubbles found on this page."
 					></textarea>
@@ -232,7 +232,7 @@
 
 			<div class="flex flex-col gap-2 px-1">
 				<div class="flex items-center justify-between">
-					<p class="text-sm font-semibold text-black">Translation (EN)</p>
+					<p class="text-sm font-semibold text-ink">Translation (EN)</p>
 					<Button
 						variant="ghost"
 						size="sm"
@@ -250,7 +250,7 @@
 						onfocus={handleTextFocus}
 						oninput={handleTextInput}
 						onblur={handleTextBlur}
-						class="border-primary-border focus:outline-accent focus:ring-accent w-full resize-none rounded-lg border bg-white px-3 py-2 text-start text-sm text-black focus:ring-1"
+						class="border-primary-border focus:outline-accent focus:ring-accent w-full resize-none rounded-lg border bg-surface px-3 py-2 text-start text-sm text-ink focus:ring-1"
 						rows="3"
 						placeholder="Enter English translation..."
 					></textarea>
@@ -258,7 +258,7 @@
 					<textarea
 						value=""
 						disabled
-						class="border-primary-border w-full resize-none rounded-lg border bg-gray-50 px-3 py-2 text-start text-sm text-gray-400"
+						class="border-primary-border w-full resize-none rounded-lg border bg-sunken px-3 py-2 text-start text-sm text-faint"
 						rows="3"
 						placeholder="No speech bubbles found on this page."
 					></textarea>

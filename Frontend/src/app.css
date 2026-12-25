@@ -1,5 +1,7 @@
 @import 'tailwindcss';
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* CC Wild Words */
 @font-face {
   font-family: 'CC Wild Words';
@@ -316,4 +318,109 @@
 	--color-accent-yellow: oklch(0.9421 0.1548 101.12);
 	--color-accent-pink: oklch(0.8466 0.1039 339.89);
 
+	/*
+	 * Named colours for the app itself. Use these in components instead of white, black or gray-500,
+	 * so that every part follows light and dark mode. The dark values are in `:root.dark` below.
+	 */
+
+	/* Backgrounds */
+	--color-surface: var(--color-white); /* panels, windows, inputs */
+	--color-sunken: var(--color-gray-50); /* hovered rows, areas set into a panel */
+	--color-well: var(--color-gray-100); /* the area behind pages, hovered tools */
+	--color-control: var(--color-gray-200); /* sliders, switches, separators */
+	--color-control-strong: var(--color-gray-300); /* progress bars, small dividers */
+
+	/* Text, from strongest to weakest */
+	--color-ink: var(--color-black);
+	--color-strong: var(--color-gray-700);
+	--color-soft: var(--color-gray-600);
+	--color-muted: var(--color-gray-500);
+	--color-faint: var(--color-gray-400);
+	--color-on-accent: var(--color-white);
+
+	/* Lines, from weakest to strongest */
+	--color-line-soft: var(--color-gray-100);
+	--color-line: var(--color-gray-200);
+	--color-line-strong: var(--color-gray-300);
+	--color-line-heavy: var(--color-gray-400);
+
+	/* Meanings: the text, a light background, a stronger background and a line */
+	--color-danger: var(--color-red-700);
+	--color-danger-soft: var(--color-red-50);
+	--color-danger-tint: var(--color-red-100);
+	--color-danger-line: var(--color-red-300);
+	--color-warn: var(--color-amber-700);
+	--color-warn-soft: var(--color-amber-50);
+	--color-warn-tint: var(--color-amber-100);
+	--color-warn-line: var(--color-amber-300);
+	--color-ok: var(--color-emerald-700);
+	--color-ok-soft: var(--color-emerald-50);
+	--color-ok-tint: var(--color-emerald-100);
+	--color-info: var(--color-blue-600);
+	--color-info-soft: var(--color-blue-50);
+	--color-info-tint: var(--color-blue-100);
+	--color-heal: var(--color-purple-600);
+	--color-heal-soft: var(--color-purple-50);
+	--color-heal-tint: var(--color-purple-100);
+}
+
+/*
+ * Dark mode, for every accent. The greys have almost no colour of their own, so they don't change
+ * how the artwork looks. Not in a layer, so it wins over the light themes above.
+ */
+:root.dark {
+	color-scheme: dark;
+	background-color: var(--color-secondary);
+	color: var(--color-ink);
+
+	--color-background-light: var(--color-surface);
+	--color-primary: oklch(0.92 0.012 267);
+	--color-primary-foreground: oklch(0.21 0.012 267);
+	--color-primary-border: oklch(0.36 0.01 267);
+	--color-secondary: oklch(0.17 0.006 267);
+
+	--color-surface: oklch(0.225 0.008 267);
+	--color-sunken: oklch(0.262 0.009 267);
+	--color-well: oklch(0.185 0.007 267);
+	--color-control: oklch(0.35 0.01 267);
+	--color-control-strong: oklch(0.41 0.01 267);
+
+	--color-ink: oklch(0.95 0.004 267);
+	--color-strong: oklch(0.88 0.006 267);
+	--color-soft: oklch(0.8 0.008 267);
+	--color-muted: oklch(0.73 0.01 267);
+	--color-faint: oklch(0.64 0.012 267);
+	--color-on-accent: oklch(0.21 0.012 267);
+
+	--color-line-soft: oklch(0.29 0.009 267);
+	--color-line: oklch(0.33 0.01 267);
+	--color-line-strong: oklch(0.42 0.01 267);
+	--color-line-heavy: oklch(0.54 0.012 267);
+
+	--color-danger: oklch(0.76 0.13 22);
+	--color-danger-soft: oklch(0.28 0.05 22);
+	--color-danger-tint: oklch(0.34 0.075 22);
+	--color-danger-line: oklch(0.48 0.1 22);
+	--color-warn: oklch(0.82 0.13 78);
+	--color-warn-soft: oklch(0.29 0.04 78);
+	--color-warn-tint: oklch(0.35 0.055 78);
+	--color-warn-line: oklch(0.5 0.08 78);
+	--color-ok: oklch(0.8 0.13 163);
+	--color-ok-soft: oklch(0.28 0.04 163);
+	--color-ok-tint: oklch(0.34 0.055 163);
+	--color-info: oklch(0.77 0.11 255);
+	--color-info-soft: oklch(0.28 0.045 255);
+	--color-info-tint: oklch(0.35 0.07 255);
+	--color-heal: oklch(0.78 0.12 303);
+	--color-heal-soft: oklch(0.28 0.05 303);
+	--color-heal-tint: oklch(0.35 0.08 303);
+}
+
+/* A border without a colour uses the text colour, which would be a bright frame in dark mode. */
+@layer base {
+	:root.dark *,
+	:root.dark *::before,
+	:root.dark *::after {
+		border-color: var(--color-line);
+	}
 }

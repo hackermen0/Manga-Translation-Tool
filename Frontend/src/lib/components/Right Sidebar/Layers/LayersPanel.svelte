@@ -85,17 +85,17 @@
 
 <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
 	<div
-		class="border-primary-border ring-accent flex h-auto flex-col gap-5 rounded-lg border-2 bg-white p-4 ring-1"
+		class="border-primary-border ring-accent flex h-auto flex-col gap-5 rounded-lg border-2 bg-surface p-4 ring-1"
 	>
 		<div class="flex flex-row items-center justify-between">
 			<div class="ml-1 flex flex-row gap-3">
 				<Layers />
-				<p class="font-semibold text-black">Layers</p>
+				<p class="font-semibold text-ink">Layers</p>
 			</div>
 			<div>
 				<button
 					onclick={toggleEdit}
-					class={`rounded-full p-1 transition-all ${edit ? 'bg-accent/20 text-accent' : 'text-gray-500 hover:text-black'}`}
+					class={`rounded-full p-1 transition-all ${edit ? 'bg-accent/20 text-accent' : 'text-muted hover:text-ink'}`}
 				>
 					<Pencil class="h-4 w-4" />
 				</button>
@@ -119,7 +119,7 @@
 			class="transition-transform hover:scale-[1.01] active:scale-[0.99]"
 		>
 			<div
-				class="border-primary-border hover:bg-accent/5 hover:text-accent hover:border-accent flex w-full flex-row justify-center rounded-lg border-1 border-dashed p-3 text-sm text-gray-500"
+				class="border-primary-border hover:bg-accent/5 hover:text-accent hover:border-accent flex w-full flex-row justify-center rounded-lg border-1 border-dashed p-3 text-sm text-muted"
 			>
 				<Plus />
 			</div>

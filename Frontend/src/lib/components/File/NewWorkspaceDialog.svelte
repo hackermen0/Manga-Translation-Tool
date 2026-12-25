@@ -57,12 +57,12 @@
 			role="dialog"
 			aria-modal="true"
 			aria-labelledby="new-workspace-title"
-			class="w-[90vw] max-w-md rounded-2xl border border-gray-100 bg-white p-6 text-black shadow-2xl"
+			class="w-[90vw] max-w-md rounded-2xl border border-line-soft bg-surface p-6 text-ink shadow-2xl"
 		>
-			<h3 id="new-workspace-title" class="mb-2 text-lg font-bold text-gray-900">
+			<h3 id="new-workspace-title" class="mb-2 text-lg font-bold text-ink">
 				Name your workspace
 			</h3>
-			<p class="mb-4 text-sm text-gray-500">
+			<p class="mb-4 text-sm text-muted">
 				It will be created with the {files.length} selected {files.length === 1 ? 'page' : 'pages'}.
 			</p>
 
@@ -72,14 +72,14 @@
 				aria-label="Workspace name"
 				bind:value={name}
 				placeholder="e.g., Chapter 1"
-				class="focus:ring-primary w-full rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-black focus:ring-2 focus:outline-none"
+				class="focus:ring-primary w-full rounded-xl border border-line-strong bg-surface px-3 py-2.5 text-ink focus:ring-2 focus:outline-none"
 				onkeydown={(e) => {
 					if (e.key === 'Enter') create();
 				}}
 				disabled={isCreating}
 			/>
 			{#if error}
-				<p role="alert" class="mt-2 text-sm text-red-700">{error}</p>
+				<p role="alert" class="mt-2 text-sm text-danger">{error}</p>
 			{/if}
 
 			<div class="mt-5 flex justify-end gap-3">

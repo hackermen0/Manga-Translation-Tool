@@ -43,7 +43,7 @@
 	}
 </script>
 
-<div class="bg-white px-4 py-2">
+<div class="bg-surface px-4 py-2">
 	<div class="flex items-center justify-between">
 		<div class="flex items-center space-x-4">
 			<div class="flex items-center space-x-2">
@@ -65,7 +65,7 @@
 				</Button>
 			</div>
 
-			<Separator.Root orientation="vertical" class="h-6 w-px shrink-0 bg-gray-200" />
+			<Separator.Root orientation="vertical" class="h-6 w-px shrink-0 bg-control" />
 
 			<div class="flex items-center space-x-1">
 				<Button
@@ -86,7 +86,7 @@
 				/>
 			</div>
 
-			<Separator.Root orientation="vertical" class="h-6 w-px shrink-0 bg-gray-200" />
+			<Separator.Root orientation="vertical" class="h-6 w-px shrink-0 bg-control" />
 
 			<div class="flex items-center space-x-1">
 				{#each sections as section}
@@ -109,7 +109,7 @@
 					Workspace: {editorState.workspaceName}
 				</span>
 			{/if}
-			<a href="/" title="Back to the start screen" class="text-sm font-medium text-gray-700 hover:underline">Bubblewright</a>
+			<a href="/" title="Back to the start screen" class="text-sm font-medium text-strong hover:underline">Bubblewright</a>
 		</div>
 	</div>
 </div>

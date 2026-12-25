@@ -28,7 +28,7 @@
 
 	<ScrollArea.Scrollbar
 		orientation="vertical"
-		class="hover:bg-dark-10 w-2.5 p-px transition-all duration-200 hover:w-3"
+		class="hover:bg-control w-2.5 p-px transition-all duration-200 hover:w-3"
 	>
 		<ScrollArea.Thumb class="bg-primary flex-1 rounded-full" />
 	</ScrollArea.Scrollbar>

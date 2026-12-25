@@ -24,5 +24,5 @@
 		min={minZoom}
 		max={maxZoom}
 	/>
-	<p class="text-slate-500">%</p>
+	<p class="text-muted">%</p>
 </div>
