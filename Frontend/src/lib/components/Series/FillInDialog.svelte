@@ -76,7 +76,8 @@
 			for (const { page_id, detected } of pages) {
 				if (wantsToStop) break;
 				const found = detected || (await apiDetectBubbles(chapter, page_id)).bubbles.length > 0;
-				if (found) await apiRunOcr(chapter, page_id);
+				// These pages have no Japanese at all, so there is nothing to lose
+				if (found) await apiRunOcr(chapter, page_id, { again: true });
 				reading.done++;
 			}
 		} catch (err) {

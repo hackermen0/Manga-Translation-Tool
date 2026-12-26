@@ -119,6 +119,34 @@ def test_nothing_is_paid_for_twice(client, translator):
     assert [r["careful"] for r in translator.requests] == [False, False, True]
 
 
+def test_a_bubble_added_later_is_read_and_translated_alone(client, translator, read_state):
+    prepare(client, "detect", "ocr", "translate")
+    first = read_state()["pages"][0]["bubbles"][0]
+    first |= {"ja_text": "corrected", "en_text": "By hand"}
+    moved = [{"x": p["x"], "y": p["y"] + 60} for p in SQUARE]
+    added = [{"id": i, "points": moved, "ja_text": "", "en_text": ""} for i in (2, 3)]
+    typed = {"id": 4, "points": moved, "ja_text": "", "en_text": "Typed"}
+    client.put(f"{URL}/page/1/bubbles", json={"bubbles": [first, *added, typed]})
+
+    # One of the new ones first, then whatever is left.
+    texts = lambda reply: [(b["ja_text"], b["en_text"]) for b in reply.json()["bubbles"]]
+    only = {"bubble_id": 2}
+    read = client.post(f"{URL}/page/1/ocr", json=only)
+    assert texts(read) == [("corrected", "By hand"), ("竜児", ""), ("", ""), ("", "Typed")]
+    client.post(f"{URL}/page/1/translate", json=only)
+    prepare(client, "ocr")
+    done = client.post(f"{URL}/page/1/translate")
+    assert (texts(done)[0], texts(done)[3]) == (("corrected", "By hand"), ("", "Typed"))
+    assert all(english for _, english in texts(done))
+    sent = [[e["id"] for e in r["entries"]] for r in translator.requests[1:]]
+    assert sent[0] == [2] and 1 not in sum(sent, [])
+    assert not any(r["careful"] for r in translator.requests)
+
+    # Reading everything again is possible, but has to be asked for.
+    again = client.post(f"{URL}/page/1/ocr", json={"again": True})
+    assert texts(again)[0] == ("竜児", "By hand")
+
+
 def test_usage_lists_only_translations_that_cost_something(client, translator):
     prepare(client, "detect", "ocr", "translate", "translate")
     listed = client.get("/api/settings/translation/usage").json()["recent"]

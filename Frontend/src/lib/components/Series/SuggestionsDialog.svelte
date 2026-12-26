@@ -1,25 +1,20 @@
 <script lang="ts">
 	import { SvelteSet } from 'svelte/reactivity';
 	import Modal from '$lib/components/Library/Modal.svelte';
-	import { listSuggestions, acceptSuggestions, type Suggestion } from '$lib/series/suggestions';
+	import { listSuggestions, type Suggestion } from '$lib/series/suggestions';
 	import type { Story } from '$lib/series/story';
-	import {
-		apiForgetSuggestions,
-		apiUpdateChapter,
-		type ChapterMetadata,
-		type WaitingSuggestions
-	} from '$lib/stores/EditorApi';
-	import { seriesState } from '$lib/stores/Series.svelte';
+	import { type ChapterMetadata, type WaitingSuggestions } from '$lib/stores/EditorApi';
 
 	interface Props {
 		story: Story;
 		waiting: WaitingSuggestions;
 		chapter?: ChapterMetadata;
 		onclose: () => void;
-		ondone: () => Promise<void>;
+		/** The keys of what the user wants, and whether that includes the summary. */
+		onadd: (chosen: Set<string>, withSummary: boolean) => Promise<void>;
 	}
 
-	let { story, waiting, chapter, onclose, ondone }: Props = $props();
+	let { story, waiting, chapter, onclose, onadd }: Props = $props();
 
 	const SUMMARY = 'summary';
 	const GROUPS = [
@@ -53,20 +48,6 @@
 	function toggle(key: string) {
 		if (!chosen.delete(key)) chosen.add(key);
 	}
-
-	async function add() {
-		if (hasSummary && chosen.has(SUMMARY)) {
-			await apiUpdateChapter(waiting.workspace_id, { summary: waiting.summary });
-			chapter!.summary = waiting.summary;
-		}
-		seriesState.edit(`suggestions ${Date.now()}`, (s) =>
-			acceptSuggestions(s, waiting.story, new Set(chosen))
-		);
-		await seriesState.flush();
-		if (seriesState.saving !== 'saved') throw new Error('The series could not be saved.');
-		await apiForgetSuggestions(seriesState.id!, waiting.workspace_id);
-		await ondone();
-	}
 </script>
 
 {#snippet row(key: string, title: string, details: string[], isMore = false, isPossible = true)}
@@ -97,7 +78,7 @@
 	action={action}
 	cancel="Later"
 	isWide
-	onaction={add}
+	onaction={() => onadd(new Set(chosen), hasSummary && chosen.has(SUMMARY))}
 	onclose={onclose}
 >
 	{#if offered.length || hasSummary}

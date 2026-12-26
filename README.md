@@ -117,8 +117,8 @@ Open **Settings > API key and model** to:
 
 Bubblewright keeps the cost low by itself. With Gemini Helium at half price, a page averages about 0.05¢ (an estimate), or 0.13¢ with its image (measured on five manga pages in December 2026):
 
-- **Translate All** only sends texts that have no translation yet, or whose Japanese you corrected. Your own English is left alone, and a finished page is only sent again after you confirm.
-- **Translate again**, next to a translation, sends one text instead of the page.
+- The main button in the Translation panel only reads and sends texts that have no translation yet, such as a bubble you added later, or whose Japanese you corrected. Your own Japanese and English are left alone. **Translate all again** sends the whole page, after you confirm.
+- **Translate this one**, next to a text, reads and sends only that text. Once it has English, **Translate again** asks for a better one.
 - Answers are saved with the chapter, so undoing or detecting the bubbles again does not mean paying again.
 - Texts with only punctuation are filled in without Gemini. Only the terms that a page may need are sent, and page images are no more detailed than needed.
 

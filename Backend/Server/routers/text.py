@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException
 from PIL import Image
 
 import dependencies
-from models import TranslateRequest
+from models import ReadRequest, TranslateRequest
 from services import series_store
 from services import translation_jobs as jobs
 from services import workspace_store as store
@@ -16,23 +16,31 @@ router = APIRouter(prefix="/api/workspace")
 
 
 @router.post("/{workspace_id}/page/{page_id}/ocr")
-async def run_page_ocr(workspace_id: str, page_id: str):
+async def run_page_ocr(workspace_id: str, page_id: str, payload: ReadRequest | None = None):
+    """Read what has not been read yet, or what `again` or `bubble_id` asks for."""
+    request = payload or ReadRequest()
     _, page = store.load_page(workspace_id, page_id)
     if not page.get("detected", False):
         raise HTTPException(
             status_code=400, detail="Speech bubble detection must be run before OCR."
         )
 
-    bubbles = page.get("bubbles", [])
+    bubbles = [
+        b for b in page.get("bubbles", [])
+        if (b["id"] == request.bubble_id if request.bubble_id is not None
+            else request.again or not (b.get("ja_text") or b.get("en_text") or "").strip())
+    ]
     if not bubbles:
-        return {"status": "success", "bubbles": []}
+        return {"status": "success", "bubbles": page.get("bubbles", [])}
 
+    before = {b["id"]: b.get("ja_text") for b in bubbles}
     image_path = store.original_image_path(workspace_id, page)
     results = dependencies.get_ocr_processor().extract_page_texts(str(image_path), bubbles)
     text_by_id = {res["bubble_id"]: res["original_text"] for res in results}
     with store.edit_page(workspace_id, page_id) as page:
         for bubble in page["bubbles"]:
-            if bubble["id"] in text_by_id:
+            # What the user typed in the meantime stays.
+            if bubble["id"] in text_by_id and bubble.get("ja_text") == before[bubble["id"]]:
                 bubble["ja_text"] = text_by_id[bubble["id"]]
     return {"status": "success", "bubbles": page["bubbles"]}
 
@@ -183,11 +191,14 @@ def _translate(
     )
 
     texts, spent = {}, None
+    # Someone was not happy with this one, so it is worth a little more.
+    careful = request.bubble_id is not None and any(
+        (b.get("en_text") or "").strip() for b in todo.ask
+    )
     if todo.ask:
         texts, spent = dependencies.get_manga_translator().translate_page(
             **_what_to_send(workspace_id, page, todo.ask, chosen),
-            # Someone was not happy with this one, so it is worth a little more.
-            careful=request.bubble_id is not None,
+            careful=careful,
             patience=patience,
         )
 

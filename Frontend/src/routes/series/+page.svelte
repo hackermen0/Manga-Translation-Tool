@@ -24,12 +24,15 @@
 	import SuggestionsDialog from '$lib/components/Series/SuggestionsDialog.svelte';
 	import TermList from '$lib/components/Series/TermList.svelte';
 	import { addStory, changeName } from '$lib/series/story';
+	import { acceptSuggestions } from '$lib/series/suggestions';
 	import {
 		apiChangeTexts,
 		apiExportStory,
+		apiForgetSuggestions,
 		apiListSeries,
 		apiReadStoryFile,
 		apiSeriesTexts,
+		apiUpdateChapter,
 		apiWaitingSuggestions,
 		type SeriesMetadata,
 		type TextChange,
@@ -101,6 +104,24 @@
 		if (isClosed) return;
 		isFillingIn = false;
 		reviewing = waiting.at(-1) ?? null;
+	}
+
+	async function addSuggestions(chosen: Set<string>, withSummary: boolean) {
+		if (!reviewing) return;
+		const { workspace_id, story: suggested, summary } = reviewing;
+		seriesState.edit(`suggestions ${Date.now()}`, (s) => acceptSuggestions(s, suggested, chosen));
+		await seriesState.flush();
+		if (seriesState.saving !== 'saved') throw new Error('The series could not be saved.');
+		if (withSummary) {
+			await apiUpdateChapter(workspace_id, { summary });
+			const chapter = series?.chapters.find((c) => c.workspace_id === workspace_id);
+			if (chapter) chapter.summary = summary;
+		}
+		// Only now, so that nothing is lost if one of these fails
+		await apiForgetSuggestions(id, workspace_id);
+		waiting = await apiWaitingSuggestions(id);
+		reviewing = null;
+		charactersTab?.showAll();
 	}
 
 	function show(name: Tab) {
@@ -418,11 +439,7 @@
 		waiting={reviewing}
 		chapter={series.chapters.find((c) => c.workspace_id === reviewing?.workspace_id)}
 		onclose={() => (reviewing = null)}
-		ondone={async () => {
-			waiting = await apiWaitingSuggestions(id);
-			reviewing = null;
-			charactersTab?.showAll();
-		}}
+		onadd={addSuggestions}
 	/>
 {/if}
 

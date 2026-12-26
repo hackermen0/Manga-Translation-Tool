@@ -23,6 +23,11 @@
 
 	let activeBubble = $derived(bubbles[activeBubbleIndex]);
 	let hasOcrText = $derived(bubbles.some((b) => b.ja_text?.trim()));
+	let hasTranslation = $derived(bubbles.some((b) => b.en_text?.trim()));
+	let missing = $derived(bubbles.filter((b) => !b.en_text?.trim()).length);
+
+	/** How the last run on a page went, if that is not clear from the texts. */
+	let note = $state<{ pageId: string; text: string } | null>(null);
 
 	$effect(() => {
 		if (
@@ -46,30 +51,57 @@
 		editorState.activeBubbleId = bubbles[newIdx].id;
 	}
 
-	async function handleAutoDetect() {
-		await editorState.runOcr();
-	}
-
 	let isBusy = $derived(
 		editorState.isProcessing || editorState.isOcrProcessing || editorState.isTranslating
 	);
-	/** Only what is missing or was corrected is sent. A finished page is only sent again, and
-	 * paid for again, if the user agrees. */
-	async function handleTranslate() {
+
+	/** Reads and translates what is missing or was corrected, or only one text. The rest of the
+	 * page is left alone and not paid for again. */
+	async function handleTranslate(bubbleId?: number) {
 		const page = editorState.activePage;
-		const nothingToDo = await editorState.runTranslation(page);
-		if (
-			nothingToDo &&
-			confirm(
-				'This page is already translated. Translate all of it again? This uses tokens and replaces the English, including your own changes.'
-			)
-		) {
-			await editorState.runTranslation(page, { again: true });
+		if (!page) return;
+		note = null;
+		const say = (text: string) => (note = { pageId: page.pageId, text });
+		const which = bubbleId === undefined ? {} : { bubble_id: bubbleId };
+		const asked = () =>
+			page.bubbles.filter((b) => (bubbleId === undefined ? true : b.id === bubbleId));
+
+		const isUnread = asked().some((b) => !b.ja_text?.trim() && !b.en_text?.trim());
+		if (isUnread && !(await editorState.runOcr(page, which))) return;
+		if (!page.bubbles.some((b) => b.ja_text?.trim())) {
+			say('No Japanese could be read. Check the shapes, or type it in yourself.');
+			return;
+		}
+		const translated = await editorState.runTranslation(page, which);
+		if (translated === null) return;
+
+		const left = asked().filter((b) => !b.en_text?.trim());
+		if (left.length) {
+			if (page.pageId === editorState.activePageId) editorState.activeBubbleId = left[0].id;
+			say(
+				`${left.length === 1 ? '1 text still has' : `${left.length} texts still have`} no translation. Check the Japanese, or type the English yourself.`
+			);
+		} else if (translated === 0) {
+			say('Everything is translated already, so nothing was sent.');
 		}
 	}
 
-	async function handleTranslateBubble() {
-		await editorState.runTranslation(editorState.activePage, { bubble_id: activeBubble.id });
+	async function handleReadAgain() {
+		if (confirm('Read all Japanese on this page again? It is free, but replaces what you corrected.')) {
+			note = null;
+			await editorState.runOcr(editorState.activePage, { again: true });
+		}
+	}
+
+	async function handleTranslateAgain() {
+		if (
+			confirm(
+				'Translate the whole page again? This uses tokens and replaces the English, including your own changes.'
+			)
+		) {
+			note = null;
+			await editorState.runTranslation(editorState.activePage, { again: true });
+		}
 	}
 
 	async function handleDetectClick() {
@@ -172,34 +204,60 @@
 				<Button
 					variant="ghost"
 					class="border-primary-border hover:border-accent hover:text-accent-ink hover:bg-accent/5 flex w-full flex-row gap-3 border-2"
-					onclick={handleAutoDetect}
+					title="Reads and translates only what has no translation yet, or whose Japanese you corrected"
+					onclick={() => handleTranslate()}
 					disabled={isBusy || totalBubbles === 0}
 				>
 					{#if editorState.isOcrProcessing}
 						<Loader2 class="text-accent-ink h-4 w-4 animate-spin" />
-						<p class="text-accent-ink">Running OCR...</p>
+						<p class="text-accent-ink">Reading...</p>
 					{:else if editorState.isTranslating}
 						<Loader2 class="text-accent-ink h-4 w-4 animate-spin" />
 						<p class="text-accent-ink">Translating...</p>
 					{:else}
-						<Scan class="h-4 w-4" />
-						<p>Auto-Detect Text</p>
-					{/if}
-				</Button>
-				<Button
-					variant="ghost"
-					class="border-primary-border flex w-full flex-row gap-3 border-2 hover:border-info hover:bg-info-soft hover:text-info"
-					onclick={handleTranslate}
-					disabled={isBusy || !hasOcrText}
-				>
-					{#if editorState.isTranslating}
-						<Loader2 class="h-4 w-4 animate-spin text-info" />
-						<p class="text-info">Translating...</p>
-					{:else}
 						<Languages class="h-4 w-4" />
-						<p>Translate All</p>
+						<p>
+							{#if !hasOcrText && !hasTranslation}
+								Read and Translate Page
+							{:else if missing === 0}
+								Translate Corrections
+							{:else if !hasTranslation}
+								Translate Page
+							{:else}
+								Translate {missing} Missing
+							{/if}
+						</p>
 					{/if}
 				</Button>
+				{#if note && note.pageId === editorState.activePageId && !isBusy}
+					<p role="status" class="text-soft px-1 text-sm">{note.text}</p>
+				{/if}
+				{#if hasOcrText}
+					<div class="flex flex-wrap gap-2">
+						<Button
+							variant="ghost"
+							size="sm"
+							class="border-primary-border h-8 flex-1 border text-xs"
+							title="Reads all Japanese on this page again. Free."
+							onclick={handleReadAgain}
+							disabled={isBusy}
+						>
+							<Scan />Read all again
+						</Button>
+						{#if hasTranslation}
+							<Button
+								variant="ghost"
+								size="sm"
+								class="border-primary-border h-8 flex-1 border text-xs"
+								title="Sends the whole page to Gemini again, and is paid for again"
+								onclick={handleTranslateAgain}
+								disabled={isBusy}
+							>
+								<RotateCcw />Translate all again
+							</Button>
+						{/if}
+					</div>
+				{/if}
 				<TranslationWait />
 				{#if editorState.series}
 					<Button
@@ -226,8 +284,19 @@
 			<div class="flex flex-col gap-2 px-1">
 				<div class="flex items-center justify-between">
 					<p class="text-sm font-semibold text-ink">Original Text (JA)</p>
-					<SfxSwitch />
+					<Button
+						variant="ghost"
+						size="sm"
+						class="h-6 px-2 text-xs"
+						title="Read this text only, for example after changing its shape. Free."
+						onclick={() =>
+							editorState.runOcr(editorState.activePage, { bubble_id: activeBubble.id })}
+						disabled={isBusy || !activeBubble}
+					>
+						<Scan />{activeBubble?.ja_text?.trim() ? 'Read again' : 'Read'}
+					</Button>
 				</div>
+				<SfxSwitch />
 				{#if editorState.activePage && activeBubbleIndex >= 0}
 					<textarea
 						bind:value={editorState.activePage.bubbles[activeBubbleIndex].ja_text}
@@ -256,11 +325,19 @@
 						variant="ghost"
 						size="sm"
 						class="h-6 px-2 text-xs"
-						title="Ask Gemini again for this text only. It thinks a little longer, so this can cost as much as a whole page."
-						onclick={handleTranslateBubble}
-						disabled={isBusy || !activeBubble?.ja_text?.trim()}
+						title={activeBubble?.en_text?.trim()
+							? 'Ask Gemini again for this text only. It thinks a little longer, so this can cost as much as a whole page.'
+							: 'Read and translate this text only'}
+						onclick={() => handleTranslate(activeBubble.id)}
+						disabled={isBusy ||
+							!activeBubble ||
+							Boolean(activeBubble.en_text?.trim() && !activeBubble.ja_text?.trim())}
 					>
-						<RotateCcw />Translate again
+						{#if activeBubble?.en_text?.trim()}
+							<RotateCcw />Translate again
+						{:else}
+							<Languages />Translate this one
+						{/if}
 					</Button>
 				</div>
 				{#if editorState.activePage && activeBubbleIndex >= 0}

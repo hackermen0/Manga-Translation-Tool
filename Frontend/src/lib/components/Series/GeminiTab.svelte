@@ -140,7 +140,7 @@
 		{:else if preview}
 			<p class="text-muted text-sm">
 				No Japanese text has been read on this page yet, so there is nothing to send. Open it in the
-				editor and choose Auto-Detect Text first.
+				editor and read it in the Translation panel first.
 			</p>
 		{/if}
 	{/if}

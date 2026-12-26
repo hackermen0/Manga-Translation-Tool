@@ -57,15 +57,15 @@ def make_plan(
     again: bool = False, only: int | None = None,
 ) -> Plan:
     """
-    `how` names the model and whether it sees the page. `again` asks about everything, and
-    `only` about one bubble, even if there is an answer already.
+    `how` names the model and whether it sees the page. `again` asks about everything, even
+    if there is an answer already. `only` looks at one bubble, and asks again if it has English.
     """
     plan = Plan()
     for bubble in bubbles:
         if only is not None and bubble["id"] != only:
             continue
         ja, en = _japanese(bubble), _english(bubble)
-        forced = again or only is not None
+        forced = again or (only is not None and bool(en))
         if not forced:
             x, y = _centre(bubble)
             here = [
@@ -80,7 +80,7 @@ def make_plan(
             if same and same["en"]:
                 plan.free[bubble["id"]] = same["en"]
                 continue
-            if same and same["how"] == how:
+            if same and same["how"] == how and only is None:
                 plan.already += 1  # Gemini found nothing to translate there
                 continue
         # Sound effects read as punctuation are often misread, but only the page can show that.

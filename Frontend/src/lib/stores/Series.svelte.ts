@@ -32,8 +32,9 @@ class SeriesState {
 	}
 
 	/** Every change goes through here. `what` names it, so that typing can be undone as one. */
-	edit<T>(what: string, change: (story: Story) => T): T | undefined {
-		if (!this.story) return;
+	edit<T>(what: string, change: (story: Story) => T): T {
+		// Never ignored: the user would believe that it is saved
+		if (!this.story) throw new Error('No series is open.');
 		const now = Date.now();
 		if (what !== this.lastEdit.what || now - this.lastEdit.at > PAUSE_MS) {
 			this.past = [...this.past, JSON.stringify(this.story)].slice(-MAX_STEPS);

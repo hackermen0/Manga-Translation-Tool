@@ -23,6 +23,7 @@ def test_only_untranslated_bubbles_are_sent():
     assert asked(bubbles) == ([2], {}, 1)
     assert asked(bubbles, again=True) == ([1, 2], {}, 0)
     assert asked(bubbles, only=1) == ([1], {}, 0)
+    assert asked(bubbles, only=2) == ([2], {}, 0)
 
 
 def test_an_answer_is_used_again_after_undo_or_a_new_detection():
@@ -44,6 +45,12 @@ def test_places_with_nothing_to_translate_are_not_sent_twice():
     answers = plan.remember([], first, {1: ""}, HOW)  # 2 was skipped, so it is asked again
     assert asked(first, answers) == ([2], {}, 1)
     assert asked(first, answers, how="another model")[0] == [1, 2]
+    assert asked(first, answers, only=1)[0] == [1]  # unless the user points at it
+
+
+def test_one_bubble_without_english_uses_an_answer_that_is_there():
+    answers = plan.remember([], [bubble(1, "竜児")], {1: "Ryuuji"}, HOW)
+    assert asked([bubble(1, "竜児")], answers, only=1) == ([], {1: "Ryuuji"}, 0)
 
 
 @pytest.mark.parametrize("ja, en", [

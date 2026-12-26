@@ -179,6 +179,13 @@ class TranslationPreferencesPayload(BaseModel):
     half_price: bool = True
 
 
+class ReadRequest(BaseModel):
+    """By default only bubbles without any text are read."""
+
+    again: bool = False
+    bubble_id: int | None = None
+
+
 class TranslateRequest(BaseModel):
     """By default only bubbles without a translation are sent to Gemini."""
 

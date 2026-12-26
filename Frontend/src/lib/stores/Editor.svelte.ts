@@ -17,6 +17,7 @@ import {
     apiDetectSFX,
     apiRunOcr,
     apiRunTranslation,
+    type Which,
     apiEndTranslationWait,
     apiLoadWorkspace,
     apiSaveBubbles,
@@ -326,46 +327,38 @@ class EditorState {
         }
     }
 
-    async runOcr() {
-        // Kept for the whole request: another page may be open when it returns.
-        const page = this.activePage;
-        if (!this.workspaceId || !page) return;
+    /** Reads the Japanese where there is none yet, or what is asked for. Returns whether it worked. */
+    async runOcr(page: MangaPage | undefined = this.activePage, which: Which = {}): Promise<boolean> {
+        if (!this.workspaceId || !page) return false;
         historyManager.recordState(page.pageId);
 
         this.isOcrProcessing = true;
 
         try {
-            const data = await apiRunOcr(this.workspaceId, page.pageId);
-            if (data.status === 'success') {
-                page.bubbles = data.bubbles;
-                if (page.pageId === this.activePageId && this.activeBubbleId === null) {
-                    this.activeBubbleId = page.bubbles[0]?.id ?? null;
-                }
-
-                const hasJaText = data.bubbles?.some((b: any) => b.ja_text?.trim());
-                if (hasJaText) {
-                    this.isOcrProcessing = false;
-                    await this.runTranslation(page);
-                    return;
-                }
+            const data = await apiRunOcr(this.workspaceId, page.pageId, which);
+            page.bubbles = data.bubbles;
+            if (page.pageId === this.activePageId && this.activeBubbleId === null) {
+                this.activeBubbleId = page.bubbles[0]?.id ?? null;
             }
+            return true;
         } catch (error) {
             console.error("Manga OCR failed:", error);
             alert(error instanceof ModelsNotReady ? error.message : "Failed to run Manga OCR. Is your FastAPI server running?");
+            return false;
         } finally {
             this.isOcrProcessing = false;
         }
     }
 
     /**
-     * Translates what is missing, or the whole page `again`, or only one bubble again.
-     * Returns true if everything was translated already, so nothing was sent.
+     * Translates what is missing, or the whole page `again`, or only one bubble.
+     * Returns how many texts got English, or null if it failed or was stopped.
      */
     async runTranslation(
         page: MangaPage | undefined = this.activePage,
-        options: { again?: boolean; bubble_id?: number } = {}
-    ): Promise<boolean> {
-        if (!this.workspaceId || !page) return false;
+        which: Which = {}
+    ): Promise<number | null> {
+        if (!this.workspaceId || !page) return null;
         historyManager.recordState(page.pageId);
 
         this.isTranslating = true;
@@ -374,7 +367,7 @@ class EditorState {
             const data = await apiRunTranslation(
                 this.workspaceId,
                 page.pageId,
-                options,
+                which,
                 ({ seconds, half_price }) => {
                     this.translationWait = {
                         page,
@@ -385,7 +378,7 @@ class EditorState {
             );
             if (data.status === 'success') {
                 page.bubbles = data.bubbles;
-                return Boolean(data.already) && !data.translated && !data.free && !data.skipped;
+                return (data.translated ?? 0) + (data.free ?? 0);
             }
         } catch (error) {
             console.error("Translation failed:", error);
@@ -394,7 +387,7 @@ class EditorState {
             this.isTranslating = false;
             this.translationWait = null;
         }
-        return false;
+        return null;
     }
 
     /** Gives up on the running translation, or gets it at full price instead of waiting. */

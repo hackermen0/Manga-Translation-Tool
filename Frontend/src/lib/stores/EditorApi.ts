@@ -286,12 +286,18 @@ export async function apiDetectSFX(workspaceId: string, pageId: string): Promise
     return response.json();
 }
 
+/** What to read or translate: what is missing, or everything `again`, or only one bubble. */
+export type Which = { again?: boolean; bubble_id?: number };
+
 /**
- * Runs OCR on a target page.
+ * Reads the Japanese on a page. By default only where there is no text yet, in either language,
+ * so that what the user wrote is kept.
  */
-export async function apiRunOcr(workspaceId: string, pageId: string): Promise<any> {
+export async function apiRunOcr(workspaceId: string, pageId: string, which: Which = {}): Promise<any> {
     const response = await fetch(`${BACKEND_URL}/api/workspace/${workspaceId}/page/${pageId}/ocr`, {
-        method: 'POST'
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(which)
     });
     if (!response.ok) {
         throw await failure(response);
@@ -306,15 +312,15 @@ const translateUrl = (workspaceId: string, pageId: string) =>
     `${BACKEND_URL}/api/workspace/${workspaceId}/page/${pageId}/translate`;
 
 /**
- * Translates what has no translation yet. `again` asks for the whole page and `bubble_id` for
- * one bubble, even if they are translated already. Half-price requests can take minutes, so the
+ * Translates what has no translation yet. `again` asks for the whole page, and `bubble_id` for
+ * one bubble, even if it is translated already. Half-price requests can take minutes, so the
  * server answers "working" now and then, which goes to `onWorking`, until the translation is
  * done or stopped.
  */
 export async function apiRunTranslation(
     workspaceId: string,
     pageId: string,
-    options: { again?: boolean; bubble_id?: number } = {},
+    options: Which = {},
     onWorking?: (progress: TranslationProgress) => void
 ): Promise<any> {
     return untilDone(translateUrl(workspaceId, pageId), options, onWorking);
