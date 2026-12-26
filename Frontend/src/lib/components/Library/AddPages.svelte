@@ -1,20 +1,17 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import Plus from '@lucide/svelte/icons/plus';
 	import { ACCEPTED_IMAGE_TYPES } from '$lib/components/File/images';
 	import type { SeriesMetadata } from '$lib/stores/EditorApi';
+	import AddTile from './AddTile.svelte';
 	import NewChapterDialog from './NewChapterDialog.svelte';
 
 	interface Props {
-		label: string;
-		/** All series, to add the chapter to one of them. */
-		series: SeriesMetadata[];
-		/** The series the chapter goes in, if that is settled. */
-		into?: SeriesMetadata;
+		/** The series the chapter goes in. */
+		into: SeriesMetadata;
 		error: string;
 	}
 
-	let { label, series, into, error = $bindable() }: Props = $props();
+	let { into, error = $bindable() }: Props = $props();
 
 	let fileInput = $state<HTMLInputElement | null>(null);
 	let selectedFiles = $state<File[]>([]);
@@ -66,23 +63,18 @@
 	}}
 />
 
-<button
-	class="focus-visible:ring-primary ring-offset-surface flex aspect-[5/7] w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed p-4 text-center transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none
-	{isDraggingFiles
-		? 'border-primary bg-accent/40'
-		: 'hover:border-primary hover:bg-accent/20 border-line-heavy bg-surface'}"
+<AddTile
+	label={isDraggingFiles ? 'Drop to add pages' : 'Add chapter'}
+	hint="Choose pages or drop them here. PNG, JPG or WebP."
+	isHighlighted={isDraggingFiles}
 	onclick={() => fileInput?.click()}
->
-	<Plus class="text-primary h-7 w-7" />
-	<span class="text-primary text-sm font-semibold">
-		{isDraggingFiles ? 'Drop to add pages' : label}
-	</span>
-	<span class="text-soft text-xs">Choose pages or drop them here. PNG, JPG or WebP.</span>
-</button>
-
-<NewChapterDialog
-	bind:files={selectedFiles}
-	series={series}
-	into={into}
-	oncreated={() => goto('/editor')}
 />
+
+{#if selectedFiles.length > 0}
+	<NewChapterDialog
+		files={selectedFiles}
+		into={into}
+		onclose={() => (selectedFiles = [])}
+		oncreated={() => goto('/editor')}
+	/>
+{/if}

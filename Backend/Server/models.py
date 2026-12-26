@@ -1,5 +1,5 @@
 from __future__ import annotations
-from typing import Annotated, List
+from typing import Annotated, List, Literal
 # pyrefly: ignore [missing-import]
 from pydantic import BaseModel, Field, StringConstraints
 
@@ -73,8 +73,18 @@ class GlossaryEntryModel(BaseModel):
     target: str = Field(min_length=1)
 
 
-class SeriesName(BaseModel):
+# What the raw pages of a series are in. The app can only read Japanese so far.
+Language = Literal["ja", "ko", "zh-Hans", "zh-Hant"]
+
+
+class NewSeries(BaseModel):
     name: Name
+    language: Language = "ja"
+
+
+class SeriesUpdate(BaseModel):
+    name: Name | None = None
+    language: Language | None = None
 
 
 class ChapterUpdate(BaseModel):

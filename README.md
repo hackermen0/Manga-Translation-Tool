@@ -101,7 +101,7 @@ cd Frontend
 npm run dev
 ```
 
-Open <http://localhost:5173> and choose **New chapter** to add your pages, or open a series to pick up a saved chapter. If models are missing, the app downloads them first and shows how far it is.
+Open <http://localhost:5173> and choose **New series** to name your manga, then **Add chapter** to add its pages. Open a series to pick up a saved chapter. If models are missing, the app downloads them first and shows how far it is.
 
 ### Translation settings
 

@@ -166,6 +166,23 @@ class EditorState {
         }
     }
 
+    /** For chapters that are deleted: closes the open one if it is among them. */
+    forgetChapters(workspaceIds: string[]) {
+        // After a reload, the last open chapter is only remembered in the browser
+        const open = this.workspaceId ?? localStorage.getItem('active_manga_workspace_id');
+        if (!open || !workspaceIds.includes(open)) return;
+        this.workspaceId = null;
+        this.workspaceName = null;
+        this.series = null;
+        this.pages = [];
+        this.activePageId = null;
+        this.activeBubbleId = null;
+        layerStateManager.reset();
+        imageState.reset();
+        historyManager.clear();
+        localStorage.removeItem('active_manga_workspace_id');
+    }
+
     setActivePage(pageId: string) {
         if (this.activePageId === pageId) return;
 

@@ -32,12 +32,11 @@ async def create_workspace(
     files: List[UploadFile] = File(...),
     name: str = Form(None),
     series_id: str = Form(None),
-    series_name: str = Form(None),
 ):
     """
     Accepts a batch of manga pages, provisions a dedicated sandbox folder,
     saves the raw images, and generates the master tracking JSON.
-    The chapter goes in the series with `series_id`, or in a new one called `series_name`.
+    The chapter goes in the series with `series_id`, or in a new one with its own name.
     """
     if not files or len(files) == 0:
         raise HTTPException(status_code=400, detail="No files uploaded.")
@@ -91,7 +90,7 @@ async def create_workspace(
         )
 
     if not series_id:
-        series = series_store.create((series_name or "").strip() or chapter_state["name"])
+        series = series_store.create(chapter_state["name"])
         chapter_state["series_id"] = series["series_id"]
     store.save_state(workspace_id, chapter_state)
 

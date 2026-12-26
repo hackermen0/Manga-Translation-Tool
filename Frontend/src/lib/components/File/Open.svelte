@@ -22,6 +22,7 @@
 	import { count } from '$lib/components/Library/editedAgo';
 	import NewChapterDialog from '$lib/components/Library/NewChapterDialog.svelte';
 	import FolderOpen from '@lucide/svelte/icons/folder-open';
+	import LibraryBig from '@lucide/svelte/icons/library-big';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Loader2 from '@lucide/svelte/icons/loader-2';
 
@@ -36,6 +37,8 @@
 
 	// Pages picked for a new chapter; the naming dialog shows while there are any
 	let selectedFiles = $state<File[]>([]);
+	/** A new chapter goes with the one that is open. */
+	let into = $derived(series.find((s) => s.series_id === editorState.series?.id));
 
 	async function fetchSeries() {
 		isLoading = true;
@@ -155,20 +158,28 @@
 			</div>
 
 			<div class="mt-1 border-t border-line-soft pt-1">
-				<button
-					class="text-primary flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm font-semibold transition-all duration-150 hover:bg-sunken"
-					onclick={addPages}
+				{#if into}
+					<button
+						class="text-primary flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm font-semibold transition-all duration-150 hover:bg-sunken"
+						onclick={addPages}
+						title={`Add a chapter to ${into.name}`}
+					>
+						<Plus class="text-primary h-4 w-4" />
+						New chapter...
+					</button>
+				{/if}
+				<a
+					href="/"
+					class="text-primary flex w-full items-center gap-2 px-4 py-2.5 text-sm font-semibold transition-all duration-150 hover:bg-sunken"
 				>
-					<Plus class="text-primary h-4 w-4" />
-					New chapter...
-				</button>
+					<LibraryBig class="text-primary h-4 w-4" />
+					All series
+				</a>
 			</div>
 		</div>
 	{/if}
 </div>
 
-<NewChapterDialog
-	bind:files={selectedFiles}
-	{series}
-	into={series.find((s) => s.series_id === editorState.series?.id)}
-/>
+{#if into && selectedFiles.length > 0}
+	<NewChapterDialog files={selectedFiles} {into} onclose={() => (selectedFiles = [])} />
+{/if}

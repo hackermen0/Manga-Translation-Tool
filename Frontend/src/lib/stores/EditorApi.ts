@@ -1,3 +1,4 @@
+import type { Language } from '$lib/components/Library/languages';
 import { BACKEND_URL } from '$lib/config';
 import type { GlossaryTerm, MangaBubble, RedrawingStroke } from './EditorTypes';
 import type { MeasuredSfx } from '$lib/sfx/style';
@@ -29,6 +30,8 @@ export interface ChapterMetadata {
 export interface SeriesMetadata {
     series_id: string;
     name: string;
+    /** What the raw pages are in. */
+    language: Language;
     /** In reading order. */
     chapters: ChapterMetadata[];
     /** When a chapter was last edited, as a Unix timestamp in seconds. */
@@ -46,28 +49,47 @@ export async function apiListSeries(): Promise<SeriesMetadata[]> {
     return (await response.json()).series ?? [];
 }
 
-async function change(path: string, method: 'PATCH' | 'DELETE', body?: object): Promise<void> {
+async function change(
+    path: string,
+    method: 'POST' | 'PATCH' | 'DELETE',
+    body?: object
+): Promise<any> {
     const response = await fetch(`${BACKEND_URL}/api/${path}`, {
         method,
         headers: { 'Content-Type': 'application/json' },
         body: body && JSON.stringify(body)
     });
     if (!response.ok) {
-        throw new Error(`Server responded with status ${response.status}`);
+        const { detail } = await response.json().catch(() => ({}));
+        const error = new Error(detail || `Server responded with status ${response.status}`);
+        // The server says why, in words meant for the user
+        if (response.status === 409) error.name = 'Refused';
+        throw error;
     }
+    return response.json();
 }
 
-export const apiRenameSeries = (seriesId: string, name: string) =>
-    change(`series/${seriesId}`, 'PATCH', { name });
+type SeriesValues = Pick<SeriesMetadata, 'name' | 'language'>;
 
-/** Only a series without chapters can be deleted. */
-export const apiDeleteSeries = (seriesId: string) => change(`series/${seriesId}`, 'DELETE');
+/** Makes a series without chapters and returns its id. */
+export const apiCreateSeries = async (values: SeriesValues): Promise<string> =>
+    (await change('series', 'POST', values)).series.series_id;
+
+export const apiUpdateSeries = (seriesId: string, values: SeriesValues) =>
+    change(`series/${seriesId}`, 'PATCH', values);
+
+/** Deletes a series with its chapters. `chapters` is how many the user agreed to delete. */
+export const apiDeleteSeries = (seriesId: string, chapters: number) =>
+    change(`series/${seriesId}?chapters=${chapters}`, 'DELETE');
 
 /** Renames a chapter or moves it to another series. */
 export const apiUpdateChapter = (
     workspaceId: string,
     changes: { name?: string; series_id?: string }
 ) => change(`workspace/${workspaceId}`, 'PATCH', changes);
+
+export const apiDeleteChapter = (workspaceId: string) =>
+    change(`workspace/${workspaceId}`, 'DELETE');
 
 /**
  * Loads a saved chapter, ready for `editorState.initWorkspace`.
@@ -81,17 +103,17 @@ export async function apiLoadWorkspace(workspaceId: string): Promise<any> {
 }
 
 /**
- * Creates a chapter from a set of page images, in a series that exists or in a new one.
+ * Creates a chapter from a set of page images, in a series that exists.
  */
 export async function apiCreateWorkspace(
     name: string,
     files: File[],
-    series: { series_id: string } | { series_name: string }
+    seriesId: string
 ): Promise<any> {
     const formData = new FormData();
     files.forEach((file) => formData.append('files', file));
     formData.append('name', name);
-    for (const [key, value] of Object.entries(series)) formData.append(key, value);
+    formData.append('series_id', seriesId);
 
     const response = await fetch(`${BACKEND_URL}/api/workspace/create`, {
         method: 'POST',

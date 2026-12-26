@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import shutil
 import uuid
 from pathlib import Path
 
@@ -40,10 +41,11 @@ def save(series: dict) -> None:
         os.replace(draft, path)  # so a crash never leaves half a series
 
 
-def create(name: str, terms: list[dict] | None = None) -> dict:
+def create(name: str, language: str = "ja", terms: list[dict] | None = None) -> dict:
     series = {
         "series_id": f"series_{uuid.uuid4().hex[:8]}",
         "name": name,
+        "language": language,
         "honorifics": True,
         "notes": "",
         "characters": [],
@@ -55,10 +57,10 @@ def create(name: str, terms: list[dict] | None = None) -> dict:
     return series
 
 
-def rename(series_id: str, name: str) -> dict:
+def update(series_id: str, changes: dict) -> dict:
     with store._lock:
         series = load(series_id)
-        series["name"] = name
+        series.update(changes)
         save(series)
     return series
 
@@ -79,7 +81,7 @@ def of_chapter(workspace_id: str) -> dict:
         state = store.load_state(workspace_id)
         if _exists(state.get("series_id")):
             return load(state["series_id"])
-        series = create(state.get("name") or workspace_id, state.get("glossary"))
+        series = create(state.get("name") or workspace_id, terms=state.get("glossary"))
         _put_chapter_in(workspace_id, series["series_id"])
         return series
 
@@ -114,16 +116,51 @@ def move_chapter(workspace_id: str, series_id: str) -> None:
             delete(old["series_id"])
 
 
-def delete(series_id: str) -> None:
-    """Remove a series without chapters."""
+def delete(series_id: str, expected_chapters: int = 0) -> None:
+    """
+    Remove a series and its chapters for good. Refused if it has another number of chapters
+    than the user agreed to lose.
+    """
     folder = _folder(series_id)
+    if not folder.exists():
+        raise HTTPException(status_code=404, detail="Series not found.")
     with store._lock:
-        load(series_id)
-        if chapters_of(series_id):
-            raise HTTPException(status_code=409, detail="Move its chapters to another series first.")
-        for file in folder.iterdir():
-            file.unlink()
-        folder.rmdir()
+        chapters = chapters_of(series_id)
+        if len(chapters) != expected_chapters:
+            raise HTTPException(
+                status_code=409,
+                detail=f"This series now has {len(chapters)} chapters. Close this and look again.",
+            )
+        _throw_away([store.session_dir(c["workspace_id"]) for c in chapters] + [folder])
+
+
+def delete_chapter(workspace_id: str) -> None:
+    """Remove a chapter for good. Its series stays, also without chapters."""
+    with store._lock:
+        if workspace_id not in [c["workspace_id"] for c in list_chapters()]:
+            raise HTTPException(status_code=404, detail="Chapter not found.")
+        _throw_away([store.session_dir(workspace_id)])
+
+
+def _throw_away(folders: list[Path]) -> None:
+    """All of them or none: they are moved out of the way first, and put back if one is in use."""
+    bin_ = config.WORKSPACES_DIR / "deleted"
+    bin_.mkdir(exist_ok=True)
+    moved: list[tuple[Path, Path]] = []
+    try:
+        for folder in folders:
+            there = bin_ / f"{folder.name}_{uuid.uuid4().hex[:8]}"
+            folder.rename(there)
+            moved.append((folder, there))
+    except OSError as e:
+        for folder, there in moved:
+            there.rename(folder)
+        raise HTTPException(
+            status_code=409,
+            detail="A file in it is in use, so nothing was deleted. "
+            "Close other programs that show it, then try again.",
+        ) from e
+    shutil.rmtree(bin_, ignore_errors=True)  # what is still in use goes the next time
 
 
 def _natural(name: str) -> list:
@@ -176,6 +213,7 @@ def list_series() -> list[dict]:
                     {
                         "series_id": series["series_id"],
                         "name": series["name"],
+                        "language": series.get("language", "ja"),
                         "chapters": own,
                         "updated_at": max(edited),
                     }

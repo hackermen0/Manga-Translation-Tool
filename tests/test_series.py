@@ -1,5 +1,6 @@
 import json
 import os
+from pathlib import Path
 
 import pytest
 
@@ -71,31 +72,92 @@ def test_a_series_that_knows_something_stays_when_its_chapter_leaves(client, cha
     assert "Chapter 2" not in listed(client)
 
 
-def test_a_series_with_chapters_is_not_deleted(client):
-    series = listed(client)["Test"]
-    assert client.delete(f"/api/series/{series['series_id']}").status_code == 409
+def test_deleting_a_series_takes_only_its_own_chapters(client, chapters, workspace):
+    other, kept = chapters("Chapter 2"), chapters("Kept")
+    series_id = listed(client)["Test"]["series_id"]
+    client.patch(f"/api/workspace/{other}", json={"series_id": series_id})
+    assert client.delete(f"/api/series/{series_id}?chapters=2").status_code == 200
+    assert list(listed(client)) == ["Kept"]
+    root = workspace.parent.parent
+    left = {path.name for path in root.iterdir() if path.name.startswith(("chapter_", "deleted"))}
+    assert left == {kept}
+    assert client.delete(f"/api/series/{series_id}?chapters=2").status_code == 404
+
+
+@pytest.mark.parametrize("agreed", ["", "?chapters=0", "?chapters=2"])
+def test_a_series_is_kept_if_its_chapters_are_not_as_agreed(client, workspace, agreed):
+    series_id = listed(client)["Test"]["series_id"]
+    assert client.delete(f"/api/series/{series_id}{agreed}").status_code == 409
     assert names(listed(client)["Test"]) == ["Test"]
+    assert (workspace.parent / "original" / "page_01.png").exists()
 
 
-def test_new_chapters_go_in_a_new_or_an_existing_series(client):
+def test_nothing_is_deleted_if_a_file_is_in_use(client, workspace, monkeypatch):
+    series_id = listed(client)["Test"]["series_id"]
+    rename = Path.rename
+
+    def in_use(path, target):
+        if path.name == series_id:  # comes after its chapter
+            raise PermissionError("in use")
+        return rename(path, target)
+
+    monkeypatch.setattr(Path, "rename", in_use)
+    response = client.delete(f"/api/series/{series_id}?chapters=1")
+    assert response.status_code == 409 and "in use" in response.json()["detail"]
+    assert names(listed(client)["Test"]) == ["Test"]
+    assert (workspace.parent / "original" / "page_01.png").exists()
+
+
+def test_deleting_a_chapter_keeps_its_series_and_the_others(client, chapters, workspace):
+    other = chapters("Chapter 2")
+    series_id = listed(client)["Test"]["series_id"]
+    client.patch(f"/api/workspace/{other}", json={"series_id": series_id})
+    assert client.delete("/api/workspace/chapter_test").status_code == 200
+    assert not workspace.parent.exists()
+    assert names(listed(client)["Test"]) == ["Chapter 2"]
+    assert client.delete(f"/api/workspace/{other}").status_code == 200
+    assert names(listed(client)["Test"]) == []
+
+
+@pytest.mark.parametrize("workspace_id", ["chapter_none", "series", "..%5Cchapter_test", "deleted"])
+def test_only_chapters_can_be_deleted_as_one(client, workspace_id):
+    before = listed(client)
+    assert client.delete(f"/api/workspace/{workspace_id}").status_code == 404
+    assert listed(client) == before
+
+
+def test_a_series_is_made_first_and_gets_its_chapters_later(client):
+    new = client.post("/api/series", json={"name": " Toradora ", "language": "ko"})
+    series = listed(client)["Toradora"]
+    assert series["series_id"] == new.json()["series"]["series_id"]
+    assert (series["language"], series["chapters"]) == ("ko", [])
+    assert client.post("/api/series", json={"name": " "}).status_code == 422
+    assert client.post("/api/series", json={"name": "X", "language": "tlh"}).status_code == 422
+
+
+def test_new_chapters_go_in_their_series(client):
     def create(**form):
         response = client.post("/api/workspace/create", files={"files": PNG}, data=form)
         return response.json()["workspace"] if response.status_code == 200 else response.status_code
 
-    first = create(name="Chapter 10", series_name=" Toradora ")
+    new = client.post("/api/series", json={"name": "Toradora"}).json()["series"]
+    first = create(name="Chapter 10", series_id=new["series_id"])
     assert (first["series_name"], first["glossary"]) == ("Toradora", [])
-    create(name="Chapter 2", series_id=first["series_id"])
+    create(name="Chapter 2", series_id=new["series_id"])
     assert names(listed(client)["Toradora"]) == ["Chapter 2", "Chapter 10"]
     assert create(name="One-shot")["series_name"] == "One-shot"
     assert create(name="Lost", series_id="series_00000000") == 404
     assert "Lost" not in listed(client)
 
 
-def test_renaming(client):
+def test_renaming_and_changing_the_language(client):
     series = listed(client)["Test"]
+    assert series["language"] == "ja"
     url = f"/api/series/{series['series_id']}"
     assert client.patch(url, json={"name": "Tsuzura-senpai"}).status_code == 200
     assert client.patch(url, json={"name": "  "}).status_code == 422
+    assert client.patch(url, json={"language": "zh-Hant"}).status_code == 200
+    assert listed(client)["Tsuzura-senpai"]["language"] == "zh-Hant"
     assert client.patch("/api/workspace/chapter_test", json={"name": "Chapter 1"}).status_code == 200
     assert names(listed(client)["Tsuzura-senpai"]) == ["Chapter 1"]
 

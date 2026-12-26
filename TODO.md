@@ -128,6 +128,7 @@ A series holds what its chapters share, and the translator gets the parts it nee
 - [x] **2. Series and chapters**
   - [x] Today's workspaces become chapters, each in a series. Nothing on their pages changes
   - [x] Start screen with series, a screen for one series with its chapters, and moving chapters between series
+  - [x] New series get a name and the language of their raw pages first, then their chapters. Edit and delete them from the start screen, and chapters from their series
 - [ ] **3. Series manager**
   - [ ] Characters as a graph: a face from the manga for each, and lines for how they are related and what they call each other
   - [ ] A sheet for each character: names, pronouns, role, looks, way of speaking and notes
@@ -192,7 +193,7 @@ From comparing Bubblewright with other tools on 25 December 2026. Feature lists 
   - [ ] Still missing: an icon, the packaging settings, and a full test
 - [ ] Compare finished pages with Koharu and one other tool: 5 *Pepper&Carrot* pages, no fixes by hand, judged without knowing which tool made which
 - [ ] Translate with a model on the user's own computer, without an API key
-- [ ] Read Korean and Chinese comics (MangaOCR only reads Japanese)
+- [ ] Read Korean and Chinese comics (MangaOCR only reads Japanese). Each series already stores the language of its raw pages; the reader and the prompt have to use it
 
 ## Done
 
