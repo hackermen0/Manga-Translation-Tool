@@ -184,7 +184,7 @@
 				`${Math.round(100 * (sfx.spacing ?? 0))}%`,
 				(v) => ({ spacing: v })
 			)}
-			{@render slider('Tilt', sfx.turn ?? 0, [-90, 90, 1], `${sfx.turn ?? 0}°`, (v) => ({
+			{@render slider('Tilt', sfx.turn ?? 0, [-180, 180, 1], `${sfx.turn ?? 0}°`, (v) => ({
 				turn: v
 			}))}
 			{@render slider(

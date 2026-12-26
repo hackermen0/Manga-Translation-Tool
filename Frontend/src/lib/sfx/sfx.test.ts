@@ -151,6 +151,18 @@ describe('tilt and curve', () => {
 		}
 	});
 
+	it('turns a word upside down, the same in both directions', () => {
+		const plain = layoutSfx(word('GULP'), level, 1);
+		const [x, y] = middle(plain);
+		for (const turn of [180, -180]) {
+			layoutSfx(word('GULP'), { ...level, turn }, 1).forEach((p, i) => {
+				expect(p.x).toBeCloseTo(2 * x - plain[i].x);
+				expect(p.y).toBeCloseTo(2 * y - plain[i].y);
+				expect(Math.cos(p.angle - plain[i].angle)).toBeCloseTo(-1);
+			});
+		}
+	});
+
 	it('bows a level word into an arch, and back the other way', () => {
 		const arch = layoutSfx(word('CRASH'), { ...level, curve: 0.5 }, 1);
 		expect(arch[0].y).toBeGreaterThan(arch[2].y);
