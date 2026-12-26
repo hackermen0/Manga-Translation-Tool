@@ -117,6 +117,11 @@ A good PSD file needs a page that is already split into parts, so these go in or
 - [ ] Encrypt saved API keys with the system's own key store (they are plain text in the user's settings folder today)
 - [ ] Monthly spending limit in Settings, which stops requests when it is reached
 - [ ] Translate a whole chapter with one press
+- [ ] **Plan MCP support, for real automation.** An AI assistant such as Claude could then work in Bubblewright itself: open a chapter, detect, clean, translate, letter and export
+  - [ ] Decide which actions it gets, starting from what the server can already do
+  - [ ] Decide what needs the user's yes first: paid Gemini requests, deleting, and replacing edits made by hand
+  - [ ] Decide how it sees the result, so that it can check and correct pages. Lettering and export are drawn in the browser today, so the server can't show a finished page by itself
+  - [ ] Keep it optional and on this computer only, and never give it the API key
 - [ ] Show Gemini's corrected Japanese when it disagrees with the text that was read
 - [ ] Trial a free AI redraw of sound effects: a Kaggle or Colab notebook with FLUX.2 klein 4B on about 10 of them. Continue only if most look better and at least 7 of 10 are spelled right
 - [ ] Paid image models for redrawing sound effects, as an option in Settings: off by default, showing the price and what is sent
