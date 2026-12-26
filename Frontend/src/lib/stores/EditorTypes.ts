@@ -99,11 +99,6 @@ export interface RedrawingStroke {
     deltaY?: number;
 }
 
-export interface GlossaryTerm {
-    source: string;
-    target: string;
-}
-
 export interface MangaPage {
     pageId: string;
     originalFilename: string;

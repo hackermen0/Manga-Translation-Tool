@@ -1,12 +1,10 @@
 import { layerStateManager } from './LayerStateManager.svelte';
 import { imageState } from './Image.svelte';
 import { historyManager } from './History.svelte';
-import { glossaryStateManager } from './Glossary.svelte';
 import {
     type Point,
     type TypesetStyle,
     DEFAULT_TYPESET_STYLE,
-    type GlossaryTerm,
     type MangaBubble,
     type RedrawingStroke,
     type MangaPage
@@ -131,7 +129,6 @@ class EditorState {
         name?: string;
         series_id: string;
         series_name: string;
-        glossary?: GlossaryTerm[];
         pages: any[];
     }) {
         this.activePageId = null;
@@ -139,7 +136,6 @@ class EditorState {
         layerStateManager.reset();
         imageState.reset();
         historyManager.clear();
-        glossaryStateManager.load(workspaceData.workspace_id, workspaceData.glossary ?? []);
 
         this.workspaceId = workspaceData.workspace_id;
         this.workspaceName = workspaceData.name || workspaceData.workspace_id;

@@ -5,10 +5,11 @@
 	import Scan from '@lucide/svelte/icons/scan';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+	import Users from '@lucide/svelte/icons/users';
 	import Loader2 from '@lucide/svelte/icons/loader-2';
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import ScanText from '@lucide/svelte/icons/scan-text';
-	import { Button, GlossaryButton, editorState, historyManager } from '$lib';
+	import { Button, editorState, historyManager } from '$lib';
 	import { Separator } from 'bits-ui';
 
 	let bubbles = $derived(editorState.activePage?.bubbles || []);
@@ -200,7 +201,17 @@
 					{/if}
 				</Button>
 				<TranslationWait />
-				<GlossaryButton />
+				{#if editorState.series}
+					<Button
+						variant="ghost"
+						class="border-primary-border flex w-full flex-row gap-3 border-2 hover:border-transparent"
+						title={`What ${editorState.series.name} knows for the translator`}
+						href={`/series?id=${editorState.series.id}&tab=characters`}
+					>
+						<Users class="h-4 w-4" />
+						<p>Characters and Terms</p>
+					</Button>
+				{/if}
 			</div>
 
 			<Separator.Root orientation="horizontal" class="h-[2px] w-full shrink-0 bg-control" />

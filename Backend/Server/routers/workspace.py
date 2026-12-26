@@ -6,7 +6,7 @@ from typing import List
 # pyrefly: ignore [missing-import]
 from fastapi import APIRouter, UploadFile, File, HTTPException, Form
 from config import WORKSPACES_DIR
-from models import GlossaryPayload, ReorderRequest
+from models import ReorderRequest
 from services import series_store
 from services import workspace_store as store
 
@@ -102,13 +102,12 @@ async def create_workspace(
 
 
 def _with_series(workspace_id: str, state: dict) -> dict:
-    """The chapter as the editor wants it, with its series and the terms that holds."""
+    """The chapter as the editor wants it, with its series."""
     series = series_store.of_chapter(workspace_id)
     return {
         **state,
         "series_id": series["series_id"],
         "series_name": series["name"],
-        "glossary": series["terms"],
     }
 
 
@@ -202,10 +201,3 @@ async def delete_page(workspace_id: str, page_id: str):
         raise HTTPException(status_code=500, detail=f"Failed to save updated workspace state: {str(e)}")
 
     return {"status": "success", "message": f"Page {page_id} deleted successfully."}
-
-
-@router.put("/{workspace_id}/glossary")
-async def update_glossary(workspace_id: str, payload: GlossaryPayload):
-    """Replaces the terms the translator must follow, for every chapter of the series."""
-    terms = [entry.model_dump() for entry in payload.glossary]
-    return {"status": "success", "glossary": series_store.set_terms(workspace_id, terms)}

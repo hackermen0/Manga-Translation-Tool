@@ -9,7 +9,7 @@ from models import TranslateRequest
 from services import series_store
 from services import translation_jobs as jobs
 from services import workspace_store as store
-from translation import plan, settings, usage
+from translation import plan, settings, translate, usage
 from translation.patience import Patience
 
 router = APIRouter(prefix="/api/workspace")
@@ -89,12 +89,58 @@ def translate_at_full_price(workspace_id: str, page_id: str):
     return {"status": "success"}
 
 
+@router.get("/{workspace_id}/page/{page_id}/translate/preview")
+def preview_translation(workspace_id: str, page_id: str):
+    """What would be sent for this page, without sending it. A finished page is shown in full."""
+    _, page = store.load_page(workspace_id, page_id)
+    chosen = settings.load()
+    rules = (page.get("bubbles", []), page.get("translations", []), _how(chosen), chosen.send_image)
+    asked = plan.make_plan(*rules).ask
+    is_finished = not asked
+    asked = asked or plan.make_plan(*rules, again=True).ask
+    if not asked or not any((b.get("ja_text") or "").strip() for b in page["bubbles"]):
+        return {"request": None}
+    request = translate.preview(**_what_to_send(workspace_id, page, asked, chosen))
+    return {
+        "request": request,
+        "is_finished": is_finished,
+        "texts": len(asked),
+        "image": chosen.send_image,
+        "model": (settings.find_model(chosen.model) or {}).get("name", chosen.model),
+        "half_price": chosen.half_price,
+        "dollars": usage.cost(
+            chosen.model, request["tokens_in"], request["tokens_out"], chosen.half_price
+        ),
+    }
+
+
+def _how(chosen: settings.TranslationSettings) -> str:
+    return f"{chosen.model}{' with image' if chosen.send_image else ''}"
+
+
+def _what_to_send(
+    workspace_id: str, page: dict, asked: list[dict], chosen: settings.TranslationSettings
+) -> dict:
+    """The arguments of translate_page that decide what Gemini gets to see."""
+    image_path = store.original_image_path(workspace_id, page)
+    with Image.open(image_path) as image:
+        ordered = plan.reading_order(page["bubbles"], *image.size)
+    ids = {b["id"] for b in asked}
+    known = series_store.knowledge(series_store.of_chapter(workspace_id)["series_id"])
+    return {
+        "entries": [b for b in ordered if b["id"] in ids],
+        "glossary": plan.terms_in(known["terms"], page["bubbles"]),
+        "image_path": image_path if chosen.send_image else None,
+        "context": plan.context_for(asked, ordered),
+    }
+
+
 def _translate(
     workspace_id: str, page_id: str, request: TranslateRequest, patience: Patience
 ) -> dict:
     state, page = store.load_page(workspace_id, page_id)
     chosen = settings.load()
-    how = f"{chosen.model}{' with image' if chosen.send_image else ''}"
+    how = _how(chosen)
     todo = plan.make_plan(
         page["bubbles"], page.get("translations", []), how, chosen.send_image,
         again=request.again, only=request.bubble_id,
@@ -102,15 +148,8 @@ def _translate(
 
     texts, spent = {}, None
     if todo.ask:
-        image_path = store.original_image_path(workspace_id, page)
-        with Image.open(image_path) as image:
-            ordered = plan.reading_order(page["bubbles"], *image.size)
-        ids = {b["id"] for b in todo.ask}
         texts, spent = dependencies.get_manga_translator().translate_page(
-            [b for b in ordered if b["id"] in ids],
-            glossary=plan.terms_in(series_store.of_chapter(workspace_id)["terms"], page["bubbles"]),
-            image_path=image_path if chosen.send_image else None,
-            context=plan.context_for(todo.ask, ordered),
+            **_what_to_send(workspace_id, page, todo.ask, chosen),
             # Someone was not happy with this one, so it is worth a little more.
             careful=request.bubble_id is not None,
             patience=patience,

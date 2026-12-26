@@ -151,4 +151,4 @@ def terms_in(glossary: list[dict[str, str]], bubbles: list[dict]) -> list[dict[s
         pairs = [source[i : i + 2] for i in range(len(source) - 1)] or [source]
         return any(pair in text for pair in pairs)
 
-    return [entry for entry in glossary if appears(entry["source"])]
+    return [e for e in glossary if e["source"].strip() and e["target"].strip() and appears(e["source"])]

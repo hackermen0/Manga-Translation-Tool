@@ -1,9 +1,11 @@
 from __future__ import annotations
 from typing import Annotated, List, Literal
 # pyrefly: ignore [missing-import]
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+Short = Annotated[str, StringConstraints(max_length=300)]
+Long = Annotated[str, StringConstraints(max_length=5000)]
 
 
 class PointModel(BaseModel):
@@ -68,11 +70,6 @@ class BubblesPayload(BaseModel):
     bubbles: List[BubbleUpdateModel]
 
 
-class GlossaryEntryModel(BaseModel):
-    source: str = Field(min_length=1)
-    target: str = Field(min_length=1)
-
-
 # What the raw pages of a series are in. The app can only read Japanese so far.
 Language = Literal["ja", "ko", "zh-Hans", "zh-Hant"]
 
@@ -90,10 +87,88 @@ class SeriesUpdate(BaseModel):
 class ChapterUpdate(BaseModel):
     name: Name | None = None
     series_id: str | None = None
+    summary: Long | None = None
 
 
-class GlossaryPayload(BaseModel):
-    glossary: List[GlossaryEntryModel]
+Id = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9-]{1,40}$")]
+
+
+class Character(BaseModel):
+    id: Id
+    ja: Short = ""
+    en: Short = ""
+    pronouns: Short = ""
+    role: Short = ""
+    voice: Short = ""
+    looks: Short = ""
+    notes: Long = ""
+    face: Annotated[str, StringConstraints(pattern=r"^face_[0-9a-f]{8}\.jpg$")] | None = None
+    # Where it is on the map of characters
+    x: float = Field(0, allow_inf_nan=False)
+    y: float = Field(0, allow_inf_nan=False)
+
+
+class Relationship(BaseModel):
+    id: Id
+    a: Id
+    b: Id
+    label: Short = ""
+    a_calls_b: Short = ""
+    b_calls_a: Short = ""
+
+
+class Term(BaseModel):
+    """Also a running joke. Either side can still be empty while the user is typing."""
+
+    source: Short = ""
+    target: Short = ""
+    note: Short = ""
+
+
+class Knowledge(BaseModel):
+    """What a series knows about its story. All of it is for the translator."""
+
+    honorifics: bool = True
+    notes: Long = ""
+    characters: List[Character] = Field([], max_length=500)
+    relationships: List[Relationship] = Field([], max_length=2000)
+    terms: List[Term] = Field([], max_length=2000)
+    jokes: List[Term] = Field([], max_length=500)
+
+    @model_validator(mode="after")
+    def drop_loose_ends(self):
+        ids = {c.id for c in self.characters}
+        self.relationships = [r for r in self.relationships if {r.a, r.b} <= ids and r.a != r.b]
+        return self
+
+
+class SeriesFile(Knowledge):
+    """A series as it is exported, to use on another computer."""
+
+    bubblewright_series: Literal[1]
+    faces: dict[str, str] = {}
+
+
+class FaceRequest(BaseModel):
+    """A square on a page, in its pixels."""
+
+    workspace_id: str
+    page_id: str
+    x: float = Field(allow_inf_nan=False)
+    y: float = Field(allow_inf_nan=False)
+    size: float = Field(gt=0, allow_inf_nan=False)
+
+
+class TextChange(BaseModel):
+    workspace_id: str
+    page_id: str
+    bubble_id: int
+    before: str
+    after: str
+
+
+class TextChanges(BaseModel):
+    changes: List[TextChange]
 
 
 class TranslationPreferencesPayload(BaseModel):

@@ -1,6 +1,7 @@
 import type { Language } from '$lib/components/Library/languages';
+import type { Story } from '$lib/series/story';
 import { BACKEND_URL } from '$lib/config';
-import type { GlossaryTerm, MangaBubble, RedrawingStroke } from './EditorTypes';
+import type { MangaBubble, RedrawingStroke } from './EditorTypes';
 import type { MeasuredSfx } from '$lib/sfx/style';
 import { modelSetup } from './ModelSetup.svelte';
 
@@ -23,6 +24,8 @@ export interface ChapterMetadata {
     name: string;
     pages_count: number;
     cover_url: string | null;
+    /** What happens in it, for the translator. */
+    summary: string;
     /** Unix timestamp in seconds. */
     updated_at: number;
 }
@@ -49,9 +52,9 @@ export async function apiListSeries(): Promise<SeriesMetadata[]> {
     return (await response.json()).series ?? [];
 }
 
-async function change(
+async function ask(
     path: string,
-    method: 'POST' | 'PATCH' | 'DELETE',
+    method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
     body?: object
 ): Promise<any> {
     const response = await fetch(`${BACKEND_URL}/api/${path}`, {
@@ -73,23 +76,85 @@ type SeriesValues = Pick<SeriesMetadata, 'name' | 'language'>;
 
 /** Makes a series without chapters and returns its id. */
 export const apiCreateSeries = async (values: SeriesValues): Promise<string> =>
-    (await change('series', 'POST', values)).series.series_id;
+    (await ask('series', 'POST', values)).series.series_id;
 
 export const apiUpdateSeries = (seriesId: string, values: SeriesValues) =>
-    change(`series/${seriesId}`, 'PATCH', values);
+    ask(`series/${seriesId}`, 'PATCH', values);
 
 /** Deletes a series with its chapters. `chapters` is how many the user agreed to delete. */
 export const apiDeleteSeries = (seriesId: string, chapters: number) =>
-    change(`series/${seriesId}?chapters=${chapters}`, 'DELETE');
+    ask(`series/${seriesId}?chapters=${chapters}`, 'DELETE');
 
 /** Renames a chapter or moves it to another series. */
 export const apiUpdateChapter = (
     workspaceId: string,
-    changes: { name?: string; series_id?: string }
-) => change(`workspace/${workspaceId}`, 'PATCH', changes);
+    changes: { name?: string; series_id?: string; summary?: string }
+) => ask(`workspace/${workspaceId}`, 'PATCH', changes);
 
 export const apiDeleteChapter = (workspaceId: string) =>
-    change(`workspace/${workspaceId}`, 'DELETE');
+    ask(`workspace/${workspaceId}`, 'DELETE');
+
+export const apiLoadStory = (seriesId: string): Promise<Story> =>
+    ask(`series/${seriesId}/knowledge`, 'GET');
+
+export const apiSaveStory = (seriesId: string, story: Story) =>
+    ask(`series/${seriesId}/knowledge`, 'PUT', story);
+
+/** Cuts a square out of a page, in pixels of the page. Returns the file name of the picture. */
+export const apiCutFace = async (
+    seriesId: string,
+    square: { workspace_id: string; page_id: string; x: number; y: number; size: number }
+): Promise<string> => (await ask(`series/${seriesId}/face`, 'POST', square)).face;
+
+export const faceUrl = (seriesId: string, face: string) =>
+    `${BACKEND_URL}/workspaces/series/${seriesId}/${face}`;
+
+/** The English of one bubble. */
+export interface SeriesText {
+    workspace_id: string;
+    chapter: string;
+    page_id: string;
+    bubble_id: number;
+    text: string;
+}
+
+export const apiSeriesTexts = async (seriesId: string): Promise<SeriesText[]> =>
+    (await ask(`series/${seriesId}/texts`, 'GET')).texts;
+
+export interface TextChange extends SeriesText {
+    before: string;
+    after: string;
+}
+
+/** Changes texts that still are what they were. Returns how many were changed. */
+export const apiChangeTexts = async (seriesId: string, changes: TextChange[]): Promise<number> =>
+    (await ask(`series/${seriesId}/texts`, 'POST', { changes })).changed;
+
+/** The story and its faces, as they go in a file. */
+export const apiExportStory = (seriesId: string): Promise<object> =>
+    ask(`series/${seriesId}/export`, 'GET');
+
+/** Checks the contents of such a file and keeps its faces, but doesn't add it to the series. */
+export const apiReadStoryFile = (seriesId: string, contents: object): Promise<Story> =>
+    ask(`series/${seriesId}/import`, 'POST', contents);
+
+export interface TranslationPreview {
+    /** Null if there is nothing to translate on the page. */
+    request: { instructions: string; text: string; tokens_in: number; tokens_out: number } | null;
+    is_finished: boolean;
+    texts: number;
+    image: boolean;
+    model: string;
+    half_price: boolean;
+    dollars: number | null;
+}
+
+/** What would be sent to Gemini for a page. Sends nothing. */
+export const apiPreviewTranslation = (
+    workspaceId: string,
+    pageId: string
+): Promise<TranslationPreview> =>
+    ask(`workspace/${workspaceId}/page/${pageId}/translate/preview`, 'GET');
 
 /**
  * Loads a saved chapter, ready for `editorState.initWorkspace`.
@@ -240,21 +305,6 @@ export async function apiEndTranslationWait(
             ? await fetch(url, { method: 'DELETE' })
             : await fetch(`${url}/full-price`, { method: 'POST' });
     if (!response.ok) throw await failure(response);
-}
-
-/**
- * Replaces the workspace's translation glossary.
- */
-export async function apiSaveGlossary(workspaceId: string, glossary: GlossaryTerm[]): Promise<any> {
-    const response = await fetch(`${BACKEND_URL}/api/workspace/${workspaceId}/glossary`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ glossary })
-    });
-    if (!response.ok) {
-        throw new Error(`Server responded with status ${response.status}`);
-    }
-    return response.json();
 }
 
 /**

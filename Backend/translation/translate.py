@@ -33,6 +33,7 @@ HALF_PRICE_PATIENCE_SECONDS = 900
 SHORTEST_ATTEMPT_SECONDS = 60
 BUSY_DELAYS = (3, 6, 12, 24)
 HALF_PRICE_BUSY_DELAYS = (5, 10, 20, 40, 60)
+IMAGE_TOKENS = {"HIGH": 1120, "MEDIUM": 560, "LOW": 280}
 MAX_IMAGE_BYTES = 10_000_000
 IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
 
@@ -103,6 +104,22 @@ def build_input(
         fields += ["art" if entry.get("is_sfx") else "bubble", clean(entry.get("ja_text"))]
         lines.append("|".join(fields))
     return "\n".join(lines)
+
+
+def write_request(
+    entries: list[dict],
+    terms: list[dict[str, str]],
+    context: list[dict],
+    view: tuple[int, int, int, int] | None,
+) -> tuple[str, str]:
+    """All the text that is sent: the instructions and the input."""
+    instructions = build_instructions(
+        has_image=view is not None,
+        has_art=any(e.get("is_sfx") for e in entries),
+        has_context=bool(context),
+        terms=terms,
+    )
+    return instructions, build_input(entries, context, view)
 
 
 def read_answer(text: str, wanted: set[int]) -> dict[int, str]:
@@ -196,6 +213,34 @@ def is_busy(error: Exception) -> bool:
         or "high demand" in details.lower()
         or "UNAVAILABLE" in details
     )
+
+
+def preview(
+    entries: list[dict],
+    glossary: list[dict[str, str]],
+    image_path: Path | None,
+    context: list[dict],
+) -> dict:
+    """What translate_page would send for the same arguments, and about how many tokens it takes."""
+    view, picture_tokens = None, 0
+    if image_path:
+        _, _, view, detail = page_picture(image_path, entries)
+        picture_tokens = IMAGE_TOKENS[detail]
+    instructions, text = write_request(entries, glossary, context, view)
+    japanese = "".join(e.get("ja_text") or "" for e in entries)
+    return {
+        "instructions": instructions,
+        "text": text,
+        "tokens_in": picture_tokens + estimate_tokens(instructions) + estimate_tokens(text),
+        "tokens_out": round(5 * len(entries) + 0.6 * len(japanese)),
+    }
+
+
+def estimate_tokens(text: str) -> int:
+    """Fitted to what Gemini counted for pages of a real chapter, within 10%."""
+    signs = sum(c.isdigit() or c == "|" for c in text)
+    japanese = sum(not c.isascii() for c in text)
+    return round(signs + 0.8 * japanese + (len(text) - signs - japanese) / 4.2)
 
 
 class MangaTranslationEngine:
@@ -317,22 +362,12 @@ class MangaTranslationEngine:
         context = context or []
         patience = patience or Patience()
         try:
-            contents: Any
+            picture, view, detail = [], None, None
             if image_path:
                 data, mime, view, detail = page_picture(image_path, entries)
-                contents = [
-                    types.Part.from_bytes(data=data, mime_type=mime),
-                    build_input(entries, context, view),
-                ]
-            else:
-                detail = None
-                contents = build_input(entries, context, None)
-            instructions = build_instructions(
-                has_image=image_path is not None,
-                has_art=any(e.get("is_sfx") for e in entries),
-                has_context=bool(context),
-                terms=glossary or [],
-            )
+                picture = [types.Part.from_bytes(data=data, mime_type=mime)]
+            instructions, text = write_request(entries, glossary or [], context, view)
+            contents: Any = [*picture, text] if picture else text
             length = sum(len(e.get("ja_text") or "") for e in entries)
             reply, spent = self._run(
                 self._ask_until_answered(

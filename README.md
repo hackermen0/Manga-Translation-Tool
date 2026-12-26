@@ -20,7 +20,8 @@ Bubblewright turns a raw manga page into a typeset English one. It finds the spe
 - **Sound effect detection.** A second detector finds text in the artwork, and anything overlapping a bubble is filtered out using the bubble masks.
 - **Erases letters, not artwork.** Only the pixels of the lettering are replaced, so see-through bubbles, outlines and screentone stay as drawn. Plain backgrounds are filled with their own colour, and the rest is redrawn with LaMa.
 - **Healing brush in the browser.** Texture extraction and Poisson blending written from scratch in TypeScript, alongside clone, restore and eraser brushes.
-- **Context-aware translation.** Gemini receives the whole page at once and follows a glossary shared by all chapters of a series.
+- **Context-aware translation.** Gemini receives the whole page at once and follows the terms of the series.
+- **Series manager.** A map of the characters with faces from the manga and how they are related, plus terms, running jokes, notes and chapter summaries. It also shows exactly what is sent to Gemini for a page, and can change a name on every translated page for free. Gemini gets the terms so far; the rest follows.
 - **Typesetting.** Text is sized to fit each bubble, with 14 comic fonts, vertical text, outlines, and dragging to reposition. Sound effects can be lettered in the style of the original: its fill, outline, tilt and shape are measured from the page.
 - **Checking and export.** Compare with the original by split screen or onion skin, then export a page or the whole chapter as a ZIP.
 
@@ -119,7 +120,7 @@ Bubblewright keeps the cost low by itself. With Gemini Helium at half price, a p
 - **Translate All** only sends texts that have no translation yet, or whose Japanese you corrected. Your own English is left alone, and a finished page is only sent again after you confirm.
 - **Translate again**, next to a translation, sends one text instead of the page.
 - Answers are saved with the chapter, so undoing or detecting the bubbles again does not mean paying again.
-- Texts with only punctuation are filled in without Gemini. Only the glossary terms that a page may need are sent, and page images are no more detailed than needed.
+- Texts with only punctuation are filled in without Gemini. Only the terms that a page may need are sent, and page images are no more detailed than needed.
 
 The server only answers the editor on the same computer, so other websites cannot use your key.
 

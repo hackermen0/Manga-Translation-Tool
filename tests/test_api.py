@@ -53,8 +53,9 @@ def prepare(client, *steps):
 
 
 def test_detect_ocr_translate_and_clean(client, translator, read_state, workspace):
-    entry = {"source": "竜児", "target": "Ryuuji"}
-    assert client.put(f"{URL}/glossary", json={"glossary": [entry]}).status_code == 200
+    entry = {"source": "竜児", "target": "Ryuuji", "note": ""}
+    series_url = f"/api/series/{client.get(URL).json()['workspace']['series_id']}/knowledge"
+    assert client.put(series_url, json={"terms": [entry]}).status_code == 200
 
     for step in ("detect", "ocr", "translate"):
         assert client.post(f"{URL}/page/1/{step}").status_code == 200
@@ -69,6 +70,20 @@ def test_detect_ocr_translate_and_clean(client, translator, read_state, workspac
     cleaned = cv2.imread(str(workspace.parent / "inpainted" / "page_01_inpainted.png"))
     assert (cleaned[80:120, 80:120] == 255).all()  # lettering gone
     assert (cleaned[50, 60:140] == 0).all()  # bubble outline kept
+
+
+def test_the_preview_shows_what_would_be_sent_and_sends_nothing(client, translator):
+    url = f"{URL}/page/1/translate/preview"
+    assert client.get(url).json() == {"request": None}  # nothing on the page yet
+    prepare(client)
+    seen = client.get(url).json()
+    assert "竜児" in seen["request"]["text"]
+    assert (seen["texts"], seen["is_finished"], seen["model"]) == (1, False, "Gemini Helium")
+    assert 0 < seen["dollars"] < 0.01
+    assert not translator.requests
+    client.post(f"{URL}/page/1/translate")
+    assert client.get(url).json()["is_finished"] is True
+    assert len(translator.requests) == 1
 
 
 def test_a_failed_translation_reaches_the_user_and_changes_nothing(
@@ -366,13 +381,6 @@ def test_healing_strokes_round_trip(client, read_state):
     assert client.put(f"{URL}/page/1/strokes", json={"strokes": [stroke]}).status_code == 200
     saved = read_state()["pages"][0]["redrawingStrokes"][0]
     assert {key: saved[key] for key in stroke} == stroke
-
-
-def test_glossary_is_per_workspace_and_rejects_blank_terms(client, read_state):
-    blank = {"glossary": [{"source": "", "target": "x"}]}
-    assert client.put(f"{URL}/glossary", json=blank).status_code == 422
-    assert "glossary" not in read_state()
-    assert client.put("/api/workspace/nope/glossary", json={"glossary": []}).status_code == 404
 
 
 def test_base64_falls_back_to_the_original(client):

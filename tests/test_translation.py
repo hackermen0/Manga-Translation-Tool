@@ -15,6 +15,7 @@ from translation.translate import (
     TranslationError,
     build_input,
     build_instructions,
+    preview,
     page_picture,
     read_answer,
 )
@@ -309,3 +310,18 @@ def test_unusual_pages_are_sent_as_jpeg_at_the_same_size(make_page):
     data, mime, view, _ = page_picture(page, [bubble(box=(0, 0, 700, 1000))])
     assert mime == "image/jpeg" and view == (0, 0, 700, 1000)
     assert cv2.imdecode(np.frombuffer(data, np.uint8), 1).shape == (1000, 700, 3)
+
+
+@pytest.mark.parametrize("with_image", [False, True])
+def test_the_preview_is_exactly_what_is_sent(monkeypatch, make_page, with_image):
+    engine = engine_answering(monkeypatch, "1|Ryuuji")
+    page = make_page(1000, 1400) if with_image else None
+    done = [bubble(2, "大河") | {"en_text": "Taiga"}]
+    terms = [{"source": "竜児", "target": "Ryuuji"}]
+    engine.translate_page([bubble()], glossary=terms, image_path=page, context=done)
+    seen = preview([bubble()], terms, page, done)
+    sent = engine.requests[0]
+    contents = sent["contents"]
+    assert seen["text"] == (contents[-1] if with_image else contents)
+    assert seen["instructions"] == sent["config"]["system_instruction"]
+    assert seen["tokens_in"] > (280 if with_image else 50)

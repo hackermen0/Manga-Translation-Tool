@@ -9,10 +9,12 @@
 	interface Props {
 		/** Everything saved, or null while it loads. */
 		series: SeriesMetadata[] | null;
+		/** Uses the whole window instead of a column in the middle. */
+		isWide?: boolean;
 		children: Snippet;
 	}
 
-	let { series = $bindable(), children }: Props = $props();
+	let { series = $bindable(), isWide = false, children }: Props = $props();
 
 	const RETRY_MS = 2000;
 	// The desktop app opens alongside the server, which needs a while to load its models
@@ -64,7 +66,9 @@
 				{/if}
 			</div>
 		{:else}
-			<div class="mx-auto max-w-6xl px-6 py-8">{@render children()}</div>
+			<div class={isWide ? 'flex min-h-full flex-col px-6 py-5' : 'mx-auto max-w-6xl px-6 py-8'}>
+				{@render children()}
+			</div>
 		{/if}
 	</main>
 

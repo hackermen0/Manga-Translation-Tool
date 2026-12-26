@@ -129,13 +129,13 @@ A series holds what its chapters share, and the translator gets the parts it nee
   - [x] Today's workspaces become chapters, each in a series. Nothing on their pages changes
   - [x] Start screen with series, a screen for one series with its chapters, and moving chapters between series
   - [x] New series get a name and the language of their raw pages first, then their chapters. Edit and delete them from the start screen, and chapters from their series
-- [ ] **3. Series manager**
-  - [ ] Characters as a graph: a face from the manga for each, and lines for how they are related and what they call each other
-  - [ ] A sheet for each character: names, pronouns, role, looks, way of speaking and notes
-  - [ ] Terms and running jokes, story notes, a summary for each chapter, and honorifics (kept by default)
-  - [ ] "What Gemini sees": the exact text for a page, with its cost
-  - [ ] Change a name on pages that are already translated
-  - [ ] Export and import a series
+- [x] **3. Series manager**
+  - [x] Characters as a graph: a face from the manga for each, and lines for how they are related and what they call each other
+  - [x] A sheet for each character: names, pronouns, role, looks, way of speaking and notes
+  - [x] Terms and running jokes, story notes, a summary for each chapter, and honorifics (kept by default)
+  - [x] "What Gemini sees": the exact text for a page, with its cost
+  - [x] Change a name on pages that are already translated
+  - [x] Export and import a series
 - [ ] **4. Send it to Gemini**
   - [ ] Only what a page needs, plus the last lines before it. Nothing extra for pages with only sound effects
   - [ ] "Fill in from this chapter": suggest characters, relationships, terms, jokes and a summary in one request (about 1¢, an estimate)

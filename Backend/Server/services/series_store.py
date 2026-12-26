@@ -11,6 +11,7 @@ from pathlib import Path
 from fastapi import HTTPException
 
 import config
+from models import Knowledge
 from services import workspace_store as store
 
 FILENAME = "series.json"
@@ -18,14 +19,14 @@ FILENAME = "series.json"
 KNOWLEDGE = ("characters", "relationships", "terms", "jokes", "notes")
 
 
-def _folder(series_id: str) -> Path:
+def folder_of(series_id: str) -> Path:
     if not re.fullmatch(r"series_[0-9a-f]{8}", series_id):
         raise HTTPException(status_code=404, detail="Series not found.")
     return config.WORKSPACES_DIR / "series" / series_id
 
 
 def load(series_id: str) -> dict:
-    path = _folder(series_id) / FILENAME
+    path = folder_of(series_id) / FILENAME
     with store._lock:
         if not path.exists():
             raise HTTPException(status_code=404, detail="Series not found.")
@@ -33,7 +34,7 @@ def load(series_id: str) -> dict:
 
 
 def save(series: dict) -> None:
-    path = _folder(series["series_id"]) / FILENAME
+    path = folder_of(series["series_id"]) / FILENAME
     draft = path.with_suffix(".tmp")
     with store._lock:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -46,12 +47,7 @@ def create(name: str, language: str = "ja", terms: list[dict] | None = None) -> 
         "series_id": f"series_{uuid.uuid4().hex[:8]}",
         "name": name,
         "language": language,
-        "honorifics": True,
-        "notes": "",
-        "characters": [],
-        "relationships": [],
-        "terms": terms or [],
-        "jokes": [],
+        **Knowledge.model_validate({"terms": terms or []}).model_dump(),
     }
     save(series)
     return series
@@ -65,9 +61,14 @@ def update(series_id: str, changes: dict) -> dict:
     return series
 
 
+def knowledge(series_id: str) -> dict:
+    """What the series knows, complete even if it was saved by an older version."""
+    return Knowledge.model_validate(load(series_id)).model_dump()
+
+
 def _exists(series_id: str | None) -> bool:
     try:
-        return (_folder(series_id or "") / FILENAME).exists()
+        return (folder_of(series_id or "") / FILENAME).exists()
     except HTTPException:
         return False
 
@@ -96,14 +97,6 @@ def _put_chapter_in(workspace_id: str, series_id: str) -> None:
     os.utime(path, ns=(edited.st_atime_ns, edited.st_mtime_ns))
 
 
-def set_terms(workspace_id: str, terms: list[dict]) -> list[dict]:
-    with store._lock:
-        series = of_chapter(workspace_id)
-        series["terms"] = terms
-        save(series)
-    return terms
-
-
 def move_chapter(workspace_id: str, series_id: str) -> None:
     """Put a chapter in another series. The one it leaves is removed if nothing is left in it."""
     with store._lock:
@@ -121,7 +114,7 @@ def delete(series_id: str, expected_chapters: int = 0) -> None:
     Remove a series and its chapters for good. Refused if it has another number of chapters
     than the user agreed to lose.
     """
-    folder = _folder(series_id)
+    folder = folder_of(series_id)
     if not folder.exists():
         raise HTTPException(status_code=404, detail="Series not found.")
     with store._lock:
@@ -187,6 +180,7 @@ def list_chapters() -> list[dict]:
                     "name": state.get("name", path.name),
                     "pages_count": len(pages),
                     "cover_url": pages[0].get("original_url") if pages else None,
+                    "summary": state.get("summary", ""),
                     "updated_at": file.stat().st_mtime,
                 }
             )

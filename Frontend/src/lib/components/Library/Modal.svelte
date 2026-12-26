@@ -8,6 +8,7 @@
 		/** What the button that finishes says. */
 		action: string;
 		isDangerous?: boolean;
+		isWide?: boolean;
 		isReady?: boolean;
 		/** Does the work. If it fails, the window stays open and says so. */
 		onaction: () => Promise<void>;
@@ -19,6 +20,7 @@
 		title,
 		action,
 		isDangerous = false,
+		isWide = false,
 		isReady = true,
 		onaction,
 		onclose,
@@ -60,7 +62,9 @@
 		role="dialog"
 		aria-modal="true"
 		aria-labelledby={id}
-		class="border-line-soft bg-surface text-ink w-[90vw] max-w-md rounded-2xl border p-6 shadow-2xl"
+		class="border-line-soft bg-surface text-ink max-h-[95vh] w-[90vw] overflow-y-auto rounded-2xl border p-6 shadow-2xl {isWide
+			? 'max-w-3xl'
+			: 'max-w-md'}"
 		use:takeFocus
 	>
 		<form onsubmit={work}>
