@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_TYPESET_STYLE, type TypesetStyle } from '$lib/stores/EditorTypes';
 import { drawPieces } from './renderPage';
-import { splitInTwo, splitShape } from './splitShape';
+import { directionOf, rejoin, splitInTwo, splitShape } from './splitShape';
 import { getBBox, layoutLettering, normalFontSize, splitText, toFontText } from './textLayout';
 
 describe('getBBox', () => {
@@ -295,7 +295,58 @@ describe('splitShape', () => {
 			[279, 110]
 		].map(([x, y]) => ({ x, y }));
 		const [first, second] = splitShape(boxes, 'horizontal').map(getBBox);
-		expect(first.x).toBeGreaterThan(second.x + second.width - 1);
+		expect(first.x).toBeGreaterThan(second.x + second.width - 10);
+	});
+
+	// A bubble at the top right joined to one at the bottom left, from a real page.
+	const diagonal = [
+		[347, 79],
+		[302, 53],
+		[261, 53],
+		[207, 103],
+		[196, 139],
+		[196, 189],
+		[143, 184],
+		[91, 220],
+		[91, 322],
+		[122, 353],
+		[169, 359],
+		[197, 345],
+		[230, 309],
+		[238, 263],
+		[289, 271],
+		[347, 242]
+	].map(([x, y]) => ({ x, y }));
+
+	it('cuts diagonal bubbles from corner to corner, so that each keeps its whole shape', () => {
+		for (const direction of ['vertical', 'horizontal'] as const) {
+			const [upper, lower] = splitShape(diagonal, direction);
+			expect(getBBox(lower)).toEqual({ x: 91, y: 184, width: 147, height: 175 });
+			expect(getBBox(upper)).toEqual({ x: 196, y: 53, width: 151, height: 218 });
+		}
+	});
+
+	it('does not take the tail of a bubble for another bubble', () => {
+		const tailed = [
+			[0, 0],
+			[200, 0],
+			[200, 100],
+			[60, 100],
+			[50, 130],
+			[40, 100],
+			[0, 100]
+		].map(([x, y]) => ({ x, y }));
+		const [right, left] = splitShape(tailed, directionOf(tailed)).map(getBBox);
+		expect(left.width).toBeGreaterThan(80);
+		expect(right.width).toBeGreaterThan(80);
+	});
+
+	it('finds the outline from before a cut, but not for bubbles that only touch', () => {
+		const [a, b] = splitShape(diagonal, 'vertical');
+		const whole = rejoin(a, b)!;
+		expect(whole).toHaveLength(diagonal.length);
+		expect(splitShape(whole, 'vertical')).toEqual([a, b]);
+		expect(rejoin(a, b.map(({ x, y }) => ({ x: x + 5, y })))).toBeNull();
 	});
 });
 

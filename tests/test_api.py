@@ -147,6 +147,48 @@ def test_a_bubble_added_later_is_read_and_translated_alone(client, translator, r
     assert texts(again)[0] == ("竜児", "By hand")
 
 
+def box(x, y, width, height):
+    return [{"x": a, "y": b} for a, b in
+            [(x, y), (x + width, y), (x + width, y + height), (x, y + height)]]
+
+
+def test_detecting_again_keeps_the_users_work_and_only_adds(client, stub_model, read_state):
+    found = [box(10, 10, 60, 60), box(100, 10, 60, 60), box(200, 10, 60, 60)]
+
+    class Detector:
+        def process_page(self, image_path, conf):
+            mask = np.zeros((200, 300), np.uint8)
+            return {"bubbles": [{"points": p, "mask": mask} for p in found]}
+
+    stub_model("get_bubble_detector", Detector())
+    first, second, third = client.post(f"{URL}/page/1/detect").json()["bubbles"]
+    # One is made smaller and lettered, one deleted, one cut in two, and one drawn by hand.
+    first |= {"points": box(20, 20, 30, 30), "ja_text": "竜児", "en_text": "Mine"}
+    third["points"] = box(200, 10, 30, 60)
+    half = {"id": 7, "points": box(230, 10, 30, 60), "is_sfx": True}
+    drawn = {"id": 8, "points": box(10, 120, 40, 40), "is_sfx": True}
+    mine = {"bubbles": [first, third, half, drawn], "deleted": second["points"]}
+    client.put(f"{URL}/page/1/bubbles", json=mine)
+    before = read_state()["pages"][0]["bubbles"]
+    assert client.post(f"{URL}/page/1/detect").json()["added"] == []
+    assert read_state()["pages"][0]["bubbles"] == before
+
+    # A bubble that was missed is added next to them.
+    found.append(box(150, 110, 60, 60))
+    reply = client.post(f"{URL}/page/1/detect").json()
+    assert reply["added"] == [9] and reply["bubbles"][:4] == before
+
+    # Starting over is possible too, and brings the deleted one back.
+    reply = client.post(f"{URL}/page/1/detect-reset").json()
+    assert [b["points"] for b in reply["bubbles"]] == found
+    assert not any(b["en_text"] or b["is_sfx"] for b in reply["bubbles"])
+    assert client.post(f"{URL}/page/1/detect").json()["added"] == []
+
+    # And if that is undone, the deleted one stays deleted.
+    client.put(f"{URL}/page/1/bubbles", json={"bubbles": before})
+    assert client.post(f"{URL}/page/1/detect").json()["added"] == [9]
+
+
 def test_usage_lists_only_translations_that_cost_something(client, translator):
     prepare(client, "detect", "ocr", "translate", "translate")
     listed = client.get("/api/settings/translation/usage").json()["recent"]

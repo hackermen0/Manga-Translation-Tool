@@ -29,7 +29,7 @@
 
 	async function handleDetectClick() {
 		editorState.setActiveSession('detection');
-		await editorState.detectBubbles();
+		await editorState.detect();
 	}
 </script>
 

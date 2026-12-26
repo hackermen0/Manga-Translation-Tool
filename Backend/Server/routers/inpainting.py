@@ -11,6 +11,7 @@ from fastapi.concurrency import run_in_threadpool
 
 import dependencies
 from models import BubbleUpdateModel, InpaintPayload
+from services.detection_merge import only_new
 from services import workspace_store as store
 from services.page_eraser import erase_page, polygon_region
 from services.sfx_finder import find_page_sfx
@@ -58,7 +59,9 @@ async def _clean_page(
         try:
             marked = any(b.is_sfx for b in payload.bubbles)
             if step == "sfx" and not (marked and page.get("sfx_searched", True)):
-                found = await run_in_threadpool(_find_sfx, str(image_path), payload)
+                found = await run_in_threadpool(
+                    _find_sfx, str(image_path), payload, page.get("deleted", [])
+                )
                 payload.bubbles += [BubbleUpdateModel(**b) for b in found]
             image = await run_in_threadpool(_erase, str(image_path), payload, steps)
         except dependencies.ModelMissing:
@@ -84,12 +87,12 @@ def _steps_done(page: dict) -> dict:
     return page.get("cleaned") or {"bubbles": bool(page.get("inpainted_url")), "sfx": False}
 
 
-def _find_sfx(image_path: str, payload: InpaintPayload) -> list[dict]:
+def _find_sfx(image_path: str, payload: InpaintPayload, deleted: list) -> list[dict]:
     outlines = [[(p.x, p.y) for p in b.points] for b in payload.bubbles]
     first_id = max((b.id for b in payload.bubbles), default=0) + 1
     return [
         BubbleUpdateModel(id=first_id + i, points=points, is_sfx=True).model_dump()
-        for i, points in enumerate(find_page_sfx(image_path, outlines))
+        for i, points in enumerate(only_new(find_page_sfx(image_path, outlines), [], deleted))
     ]
 
 

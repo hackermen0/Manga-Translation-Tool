@@ -107,11 +107,7 @@
 		editorState.activeBubbleId = bubbleId;
 
 		if (editorState.activeDetectionTool === 'delete') {
-			historyManager.recordState(editorState.activePageId!);
-			editorState.activePage!.bubbles = editorState.activePage!.bubbles.filter(
-				(b) => b.id !== bubbleId
-			);
-			editorState.saveBubbles();
+			editorState.deleteBubble(bubbleId);
 			return;
 		}
 

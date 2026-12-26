@@ -252,7 +252,7 @@
 	}
 	async function handleDetectClick() {
 		editorState.setActiveSession('detection');
-		await editorState.detectBubbles();
+		await editorState.detect();
 	}
 	// Bumped once the font has loaded: text measured with a fallback font is the wrong size.
 	let fontsVersion = $state(0);

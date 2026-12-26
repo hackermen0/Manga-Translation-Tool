@@ -114,15 +114,7 @@
 		editorState.activeBubbleId = bubbleId;
 
 		if (editorState.activeTypesettingTool === 'delete') {
-			historyManager.recordState(editorState.activePageId!);
-			editorState.activePage!.bubbles = editorState.activePage!.bubbles.filter(
-				(b) => b.id !== bubbleId
-			);
-			if (editorState.activeBubbleId === bubbleId) {
-				editorState.activeBubbleId = editorState.activePage!.bubbles[0]?.id ?? null;
-			}
-			editorState.saveBubbles();
-			editorState.saveTypesetting();
+			editorState.deleteBubble(bubbleId);
 			return true;
 		}
 

@@ -7,8 +7,11 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { editorState, DEFAULT_TYPESET_STYLE } from '$lib/stores/Editor.svelte';
 	import type { MangaBubble } from '$lib/stores/Editor.svelte';
-	import { getBBox } from '$lib/export/textLayout';
-	import { splitInTwo, splitShape } from '$lib/export/splitShape';
+	import type { Point } from '$lib/stores/EditorTypes';
+	import Scan from '@lucide/svelte/icons/scan-line';
+	import { historyManager } from '$lib';
+	import { centreOf } from '$lib/export/textLayout';
+	import { directionOf, rejoin, splitInTwo, splitShape } from '$lib/export/splitShape';
 
 	let isSplitting = $state(false);
 	let splitText1 = $state('');
@@ -22,8 +25,7 @@
 	function handleStartSplit() {
 		if (!activeBubble) return;
 		[splitText1, splitText2] = splitInTwo(activeBubble.en_text || '');
-		const { width, height } = getBBox(activeBubble.points);
-		splitDirection = width > height ? 'horizontal' : 'vertical';
+		splitDirection = directionOf(activeBubble.points);
 		isSplitting = true;
 	}
 
@@ -31,6 +33,7 @@
 		if (!activeBubble || !editorState.activePage) return;
 
 		const page = editorState.activePage;
+		historyManager.recordState(page.pageId);
 		const [points1, points2] = splitShape(activeBubble.points, splitDirection);
 
 		const originalId = activeBubble.id;
@@ -61,6 +64,39 @@
 		}
 
 		isSplitting = false;
+		await editorState.saveTypesetting();
+		await editorState.saveBubbles();
+	}
+
+	/** The bubble that the selected one was cut from, and their outline before that. */
+	let otherHalf = $derived.by(() => {
+		if (!activeBubble) return null;
+		for (const bubble of editorState.activePage?.bubbles ?? []) {
+			if (bubble.id === activeBubble.id) continue;
+			const outline = rejoin(activeBubble.points, bubble.points);
+			if (outline) return { bubble, outline };
+		}
+		return null;
+	});
+
+	/** Cuts two halves again where the bubbles really meet. Their texts and styles stay. */
+	async function handleCutAgain() {
+		if (!activeBubble || !otherHalf || !editorState.activePage) return;
+		historyManager.recordState(editorState.activePage.pageId);
+		const { bubble: other, outline } = otherHalf;
+		const [first, second] = splitShape(outline, directionOf(outline));
+		const [here, there] = [activeBubble.points, other.points].map(centreOf);
+		const far = (points: Point[], to: Point) => {
+			const { x, y } = centreOf(points);
+			return Math.hypot(x - to.x, y - to.y);
+		};
+		const isFirst = far(first, here) + far(second, there) <= far(second, here) + far(first, there);
+		activeBubble.points = isFirst ? first : second;
+		other.points = isFirst ? second : first;
+		for (const bubble of [activeBubble, other]) {
+			// Text that was moved to make up for the wrong shape belongs in the middle again
+			if (bubble.typeset) Object.assign(bubble.typeset, { offsetX: 0, offsetY: 0 });
+		}
 		await editorState.saveTypesetting();
 		await editorState.saveBubbles();
 	}
@@ -183,8 +219,18 @@
 				disabled={!activeBubble}
 			>
 				<Scissors class="w-5 h-5" />
-				<span class="text-xs font-medium pr-1">Split Bubble</span>
+				<span class="text-xs font-medium pr-1 whitespace-nowrap">Split Bubble</span>
 			</button>
+			{#if otherHalf}
+				<button
+					onclick={handleCutAgain}
+					class="p-2 rounded-lg transition-colors flex items-center gap-2 text-muted hover:bg-well hover:text-strong"
+					title="Cut these two bubbles again, where they really meet"
+				>
+					<Scan class="w-5 h-5" />
+					<span class="text-xs font-medium pr-1 whitespace-nowrap">Fix Cut</span>
+				</button>
+			{/if}
 			{#if !activeBubble}
 				<span class="text-[10px] text-faint italic px-2">Select a bubble on canvas to split</span>
 			{/if}

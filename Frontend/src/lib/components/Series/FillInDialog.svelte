@@ -6,7 +6,7 @@
 	import Modal from '$lib/components/Library/Modal.svelte';
 	import GeminiWait from '$lib/components/ui/GeminiWait.svelte';
 	import {
-		apiDetectBubbles,
+		apiDetect,
 		apiEndFillIn,
 		apiFillIn,
 		apiPreviewFillIn,
@@ -75,7 +75,7 @@
 		try {
 			for (const { page_id, detected } of pages) {
 				if (wantsToStop) break;
-				const found = detected || (await apiDetectBubbles(chapter, page_id)).bubbles.length > 0;
+				const found = detected || (await apiDetect(chapter, page_id, 'bubbles')).bubbles.length > 0;
 				// These pages have no Japanese at all, so there is nothing to lose
 				if (found) await apiRunOcr(chapter, page_id, { again: true });
 				reading.done++;

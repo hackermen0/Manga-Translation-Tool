@@ -1,7 +1,7 @@
 import type { Language } from '$lib/components/Library/languages';
 import type { Story } from '$lib/series/story';
 import { BACKEND_URL } from '$lib/config';
-import type { MangaBubble, RedrawingStroke } from './EditorTypes';
+import type { MangaBubble, Point, RedrawingStroke } from './EditorTypes';
 import type { MeasuredSfx } from '$lib/sfx/style';
 import { modelSetup } from './ModelSetup.svelte';
 
@@ -260,26 +260,21 @@ export async function apiDeletePage(workspaceId: string, pageId: string): Promis
     return response.json();
 }
 
-/**
- * Initiates speech bubble detection on the backend.
- */
-export async function apiDetectBubbles(workspaceId: string, pageId: string): Promise<any> {
-    const response = await fetch(`${BACKEND_URL}/api/workspace/${workspaceId}/page/${pageId}/detect`, {
-        method: 'POST'
-    });
-    if (!response.ok) {
-        throw await failure(response);
-    }
-    return response.json();
-}
+/** What detection looks for. "reset" replaces all that is on the page; the others only add. */
+export type Detection = 'bubbles' | 'sfx' | 'reset';
 
-/**
- * Initiates Sound Effects (SFX) and bubble detection on the backend.
- */
-export async function apiDetectSFX(workspaceId: string, pageId: string): Promise<any> {
-    const response = await fetch(`${BACKEND_URL}/api/workspace/${workspaceId}/page/${pageId}/detect-sfx`, {
-        method: 'POST'
-    });
+const DETECTION_ROUTES = { bubbles: 'detect', sfx: 'detect-sfx', reset: 'detect-reset' };
+
+/** Finds speech bubbles or sound effects. `added` are the ids of those that are new. */
+export async function apiDetect(
+    workspaceId: string,
+    pageId: string,
+    what: Detection
+): Promise<{ bubbles: MangaBubble[]; added: number[] }> {
+    const response = await fetch(
+        `${BACKEND_URL}/api/workspace/${workspaceId}/page/${pageId}/${DETECTION_ROUTES[what]}`,
+        { method: 'POST' }
+    );
     if (!response.ok) {
         throw await failure(response);
     }
@@ -367,11 +362,17 @@ async function endWait(url: string, how: 'stop' | 'full-price'): Promise<void> {
 /**
  * Saves current manga speech bubble layouts.
  */
-export async function apiSaveBubbles(workspaceId: string, pageId: string, bubbles: MangaBubble[]): Promise<any> {
+/** `deleted` is the outline of one that was just deleted, so that detection doesn't bring it back. */
+export async function apiSaveBubbles(
+    workspaceId: string,
+    pageId: string,
+    bubbles: MangaBubble[],
+    deleted?: Point[]
+): Promise<any> {
     const response = await fetch(`${BACKEND_URL}/api/workspace/${workspaceId}/page/${pageId}/bubbles`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ bubbles })
+        body: JSON.stringify({ bubbles, deleted })
     });
     if (!response.ok) {
         throw new Error(`Server responded with status ${response.status}`);

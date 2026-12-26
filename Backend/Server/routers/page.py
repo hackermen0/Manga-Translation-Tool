@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException
 
 from models import BubblesPayload, StrokesPayload
 from services import workspace_store as store
+from services.detection_merge import remember_deleted
 
 router = APIRouter(prefix="/api/workspace")
 
@@ -18,6 +19,8 @@ async def update_bubbles(workspace_id: str, page_id: str, payload: BubblesPayloa
     """Typesetting styles live on the bubbles, so both routes save the same data."""
     with store.edit_page(workspace_id, page_id) as page:
         page["bubbles"] = [b.model_dump() for b in payload.bubbles]
+        if payload.deleted:
+            remember_deleted(page, [p.model_dump() for p in payload.deleted])
     return {"status": "success"}
 
 

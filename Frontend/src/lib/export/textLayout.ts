@@ -177,7 +177,7 @@ function roomAround(points: Point[], x: number, top: number, bottom: number): nu
 }
 
 /** Centre of the shape's area, which a bubble's thin tail hardly moves. */
-function centreOf(points: Point[]): Point {
+export function centreOf(points: Point[]): Point {
 	let area = 0;
 	let x = 0;
 	let y = 0;

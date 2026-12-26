@@ -68,6 +68,8 @@ class BubbleUpdateModel(BaseModel):
 
 class BubblesPayload(BaseModel):
     bubbles: List[BubbleUpdateModel]
+    # Outline of one that was just deleted, so that detection doesn't bring it back
+    deleted: List[PointModel] | None = None
 
 
 # What the raw pages of a series are in. The app can only read Japanese so far.

@@ -13,8 +13,8 @@ import {
     apiReorderPages,
     apiDeletePage,
     ModelsNotReady,
-    apiDetectBubbles,
-    apiDetectSFX,
+    apiDetect,
+    type Detection,
     apiRunOcr,
     apiRunTranslation,
     type Which,
@@ -277,54 +277,46 @@ class EditorState {
         ];
     }
 
-    async detectBubbles() {
+    /**
+     * Finds speech bubbles or sound effects and adds those that are missing. Only "reset" replaces
+     * what is on the page. Returns how many were added, or null if it failed.
+     */
+    async detect(what: Detection = 'bubbles'): Promise<number | null> {
         // Kept for the whole request: another page may be open when it returns.
         const page = this.activePage;
-        if (!this.workspaceId || !page) return;
+        if (!this.workspaceId || !page) return null;
         historyManager.recordState(page.pageId);
 
         this.isProcessing = true;
 
         try {
-            const data = await apiDetectBubbles(this.workspaceId, page.pageId);
-            if (data.status === 'success') {
-                page.bubbles = data.bubbles;
-                page.detected = true;
-                if (page.pageId === this.activePageId) {
-                    this.activeBubbleId = page.bubbles[0]?.id ?? null;
-                }
+            const { bubbles, added } = await apiDetect(this.workspaceId, page.pageId, what);
+            page.bubbles = bubbles;
+            page.detected = true;
+            if (page.pageId === this.activePageId) {
+                const isThere = bubbles.some((b) => b.id === this.activeBubbleId);
+                this.activeBubbleId =
+                    added[0] ?? (isThere ? this.activeBubbleId : (bubbles[0]?.id ?? null));
             }
+            return added.length;
         } catch (error) {
-            console.error("Speech bubble detection failed:", error);
+            console.error("Detection failed:", error);
             alert(error instanceof ModelsNotReady ? error.message : "Failed to run AI detection. Is your FastAPI server running?");
+            return null;
         } finally {
             this.isProcessing = false;
         }
     }
 
-    async detectSFX() {
-        // Kept for the whole request: another page may be open when it returns.
+    /** Deletes a bubble or sound effect. Detection won't add it again. */
+    async deleteBubble(id: number) {
         const page = this.activePage;
-        if (!this.workspaceId || !page) return;
+        const bubble = page?.bubbles.find((b) => b.id === id);
+        if (!page || !bubble) return;
         historyManager.recordState(page.pageId);
-
-        this.isProcessing = true;
-
-        try {
-            const data = await apiDetectSFX(this.workspaceId, page.pageId);
-            if (data.status === 'success') {
-                page.bubbles = data.bubbles;
-                page.detected = true;
-                if (page.pageId === this.activePageId) {
-                    this.activeBubbleId = page.bubbles[0]?.id ?? null;
-                }
-            }
-        } catch (error) {
-            console.error("SFX detection failed:", error);
-            alert(error instanceof ModelsNotReady ? error.message : "Failed to run AI SFX detection. Is your FastAPI server running?");
-        } finally {
-            this.isProcessing = false;
-        }
+        page.bubbles = page.bubbles.filter((b) => b.id !== id);
+        if (this.activeBubbleId === id) this.activeBubbleId = page.bubbles[0]?.id ?? null;
+        await this.saveBubbles(bubble.points);
     }
 
     /** Reads the Japanese where there is none yet, or what is asked for. Returns whether it worked. */
@@ -403,11 +395,11 @@ class EditorState {
         }
     }
 
-    async saveBubbles() {
+    async saveBubbles(deleted?: Point[]) {
         if (!this.workspaceId || !this.activePageId || !this.activePage) return;
         try {
             this.activePage.detected = true;
-            await apiSaveBubbles(this.workspaceId, this.activePageId, this.activePage.bubbles);
+            await apiSaveBubbles(this.workspaceId, this.activePageId, this.activePage.bubbles, deleted);
         } catch (e) {
             console.error("Failed to save bubble layout to server", e);
         }
