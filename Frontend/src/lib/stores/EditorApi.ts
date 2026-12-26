@@ -15,8 +15,10 @@ async function failure(response: Response): Promise<Error> {
 }
 
 
-export interface WorkspaceMetadata {
+/** A saved chapter. The server calls it a workspace. */
+export interface ChapterMetadata {
     workspace_id: string;
+    series_id: string;
     name: string;
     pages_count: number;
     cover_url: string | null;
@@ -24,19 +26,51 @@ export interface WorkspaceMetadata {
     updated_at: number;
 }
 
-/**
- * Lists the saved workspaces, most recently edited first.
- */
-export async function apiListWorkspaces(): Promise<WorkspaceMetadata[]> {
-    const response = await fetch(`${BACKEND_URL}/api/workspace`);
-    if (!response.ok) {
-        throw new Error(`Server responded with status ${response.status}`);
-    }
-    return (await response.json()).workspaces ?? [];
+export interface SeriesMetadata {
+    series_id: string;
+    name: string;
+    /** In reading order. */
+    chapters: ChapterMetadata[];
+    /** When a chapter was last edited, as a Unix timestamp in seconds. */
+    updated_at: number;
 }
 
 /**
- * Loads a saved workspace, ready for `editorState.initWorkspace`.
+ * Lists the series with their chapters, most recently edited first.
+ */
+export async function apiListSeries(): Promise<SeriesMetadata[]> {
+    const response = await fetch(`${BACKEND_URL}/api/series`);
+    if (!response.ok) {
+        throw new Error(`Server responded with status ${response.status}`);
+    }
+    return (await response.json()).series ?? [];
+}
+
+async function change(path: string, method: 'PATCH' | 'DELETE', body?: object): Promise<void> {
+    const response = await fetch(`${BACKEND_URL}/api/${path}`, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: body && JSON.stringify(body)
+    });
+    if (!response.ok) {
+        throw new Error(`Server responded with status ${response.status}`);
+    }
+}
+
+export const apiRenameSeries = (seriesId: string, name: string) =>
+    change(`series/${seriesId}`, 'PATCH', { name });
+
+/** Only a series without chapters can be deleted. */
+export const apiDeleteSeries = (seriesId: string) => change(`series/${seriesId}`, 'DELETE');
+
+/** Renames a chapter or moves it to another series. */
+export const apiUpdateChapter = (
+    workspaceId: string,
+    changes: { name?: string; series_id?: string }
+) => change(`workspace/${workspaceId}`, 'PATCH', changes);
+
+/**
+ * Loads a saved chapter, ready for `editorState.initWorkspace`.
  */
 export async function apiLoadWorkspace(workspaceId: string): Promise<any> {
     const response = await fetch(`${BACKEND_URL}/api/workspace/${workspaceId}`);
@@ -47,12 +81,17 @@ export async function apiLoadWorkspace(workspaceId: string): Promise<any> {
 }
 
 /**
- * Creates a workspace from a set of page images.
+ * Creates a chapter from a set of page images, in a series that exists or in a new one.
  */
-export async function apiCreateWorkspace(name: string, files: File[]): Promise<any> {
+export async function apiCreateWorkspace(
+    name: string,
+    files: File[],
+    series: { series_id: string } | { series_name: string }
+): Promise<any> {
     const formData = new FormData();
     files.forEach((file) => formData.append('files', file));
     formData.append('name', name);
+    for (const [key, value] of Object.entries(series)) formData.append(key, value);
 
     const response = await fetch(`${BACKEND_URL}/api/workspace/create`, {
         method: 'POST',

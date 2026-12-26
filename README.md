@@ -20,7 +20,7 @@ Bubblewright turns a raw manga page into a typeset English one. It finds the spe
 - **Sound effect detection.** A second detector finds text in the artwork, and anything overlapping a bubble is filtered out using the bubble masks.
 - **Erases letters, not artwork.** Only the pixels of the lettering are replaced, so see-through bubbles, outlines and screentone stay as drawn. Plain backgrounds are filled with their own colour, and the rest is redrawn with LaMa.
 - **Healing brush in the browser.** Texture extraction and Poisson blending written from scratch in TypeScript, alongside clone, restore and eraser brushes.
-- **Context-aware translation.** Gemini receives the whole page at once and follows a glossary saved with each project.
+- **Context-aware translation.** Gemini receives the whole page at once and follows a glossary shared by all chapters of a series.
 - **Typesetting.** Text is sized to fit each bubble, with 14 comic fonts, vertical text, outlines, and dragging to reposition. Sound effects can be lettered in the style of the original: its fill, outline, tilt and shape are measured from the page.
 - **Checking and export.** Compare with the original by split screen or onion skin, then export a page or the whole chapter as a ZIP.
 
@@ -101,7 +101,7 @@ cd Frontend
 npm run dev
 ```
 
-Open <http://localhost:5173> and choose **New workspace** to add your pages, or pick up a saved one. If models are missing, the app downloads them first and shows how far it is.
+Open <http://localhost:5173> and choose **New chapter** to add your pages, or open a series to pick up a saved chapter. If models are missing, the app downloads them first and shows how far it is.
 
 ### Translation settings
 
@@ -181,8 +181,8 @@ They cover reading order, separating sound effects from dialogue, inpainting, th
 ```
 Backend/
   Server/                    FastAPI app
-    routers/                 Detection, text, inpainting, page and workspace endpoints
-    services/                Workspace storage and page cleaning
+    routers/                 Detection, text, inpainting, page, chapter and series endpoints
+    services/                Chapter and series storage, and page cleaning
   speech_bubble_detection/   YOLOv8 bubble segmentation
   sfx_detection/             Sound effect masks
   letter_segmentation/       Training code for the letter-finding model

@@ -36,6 +36,24 @@ describe('splitText', () => {
 		expect(texts('WAIT-- H-.. -NO', 'hyphens')).toEqual(['WAIT--', 'H-..', '-NO']);
 	});
 
+	it('keeps a stutter in one piece', () => {
+		expect(texts('W-WHY... TH-THAT ...U-UH', 'hyphens')).toEqual([
+			'W-WHY...',
+			'TH-THAT',
+			'...U-UH'
+		]);
+		expect(texts('H-WHOA B-BUT-NO', 'syllables')).toEqual(['H-WHOA', 'B-BUT-', 'NO']);
+		expect(texts('EX-GIRL HA-HA-HA 1-CHOME', 'hyphens')).toEqual([
+			'EX-',
+			'GIRL',
+			'HA-',
+			'HA-',
+			'HA',
+			'1-',
+			'CHOME'
+		]);
+	});
+
 	it('splits long words between syllables only', () => {
 		expect(texts('BECAUSE NERVOUS?!', 'syllables')).toEqual(['BE', 'CAUSE', 'NER', 'VOUS?!']);
 		expect(texts('PRETTY BEFORE WHAT', 'syllables')).toEqual(['PRETTY', 'BEFORE', 'WHAT']);
@@ -169,8 +187,8 @@ describe('layoutLettering', () => {
 	});
 
 	it('splits a word only when that makes the text much larger', () => {
-		expect(lines(layoutLettering('because', box(50, 100), style, page))).toEqual(['BE-', 'CAUSE']);
-		expect(lines(layoutLettering('because', box(66, 100), style, page))).toEqual(['BECAUSE']);
+		expect(lines(layoutLettering('because', box(34, 100), style, page))).toEqual(['BE-', 'CAUSE']);
+		expect(lines(layoutLettering('because', box(50, 100), style, page))).toEqual(['BECAUSE']);
 	});
 
 	it('cuts a word once at most', () => {

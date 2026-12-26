@@ -42,6 +42,8 @@ class EditorState {
 
     workspaceId = $state<string | null>(null);
     workspaceName = $state<string | null>(null);
+    /** The series that the open chapter is in. */
+    series = $state<{ id: string; name: string } | null>(null);
     activePageId = $state<string | null>(null);
     activeBubbleId = $state<number | null>(null);
     isProcessing = $state<boolean>(false);
@@ -124,7 +126,14 @@ class EditorState {
         this.activeSession = section;
     }
 
-    initWorkspace(workspaceData: { workspace_id: string; name?: string; glossary?: GlossaryTerm[]; pages: any[] }) {
+    initWorkspace(workspaceData: {
+        workspace_id: string;
+        name?: string;
+        series_id: string;
+        series_name: string;
+        glossary?: GlossaryTerm[];
+        pages: any[];
+    }) {
         this.activePageId = null;
         this.activeBubbleId = null;
         layerStateManager.reset();
@@ -134,6 +143,7 @@ class EditorState {
 
         this.workspaceId = workspaceData.workspace_id;
         this.workspaceName = workspaceData.name || workspaceData.workspace_id;
+        this.series = { id: workspaceData.series_id, name: workspaceData.series_name };
 
         if (typeof window !== 'undefined') {
             localStorage.setItem('active_manga_workspace_id', this.workspaceId);

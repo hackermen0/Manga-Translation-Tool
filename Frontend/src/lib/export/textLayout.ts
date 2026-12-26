@@ -46,8 +46,10 @@ const SPLIT_LETTERS = 7;
  * Breaking after a hyphen, as in a name, and then between syllables is tried only when
  * the text is below a share of the normal size, and must make it so much larger.
  */
-const HYPHEN_BREAK = { below: 0.9, gain: 1.15 };
-const SYLLABLE_BREAK = { below: 0.75, gain: 1.2 };
+const HYPHEN_BREAK = { below: 0.9, gain: 1.25 };
+const SYLLABLE_BREAK = { below: 0.55, gain: 1.5 };
+/** For finding out how large text could be in a shape if no word stood in the way. */
+const EASY_BREAK = { below: 0.75, gain: 1.2 };
 const SOFT_HYPHEN = '\u00AD';
 
 export function getBBox(points: Point[]) {
@@ -81,6 +83,12 @@ export function fontOf(style: TypesetStyle, size: number): string {
 	return `${italic}${style.fontWeight} ${size}px "${style.fontFamily}", "Comic Neue", "Comic Sans MS", sans-serif`;
 }
 
+/**
+ * Kerning is off wherever lettering is measured or drawn: some comic fonts pull commas and full
+ * stops so far under the letter before them that they can't be told apart.
+ */
+export const KERNING = 'none';
+
 /** Usual dialogue size for a page. A spread or a long strip counts as pages of normal shape. */
 export function normalFontSize(page: { width: number; height: number }): number {
 	const height = Math.min(page.height, page.width * 1.45);
@@ -93,7 +101,7 @@ export function splitText(text: string, at: 'words' | 'hyphens' | 'syllables'): 
 	for (const paragraph of text.split('\n')) {
 		for (const word of paragraph.split(/\s+/).filter(Boolean)) {
 			// After the last of a row of hyphens, but not before any closing punctuation.
-			const pieces = at === 'words' ? [word] : word.split(/(?<=[^-]-+)(?=[\p{L}\d])/u);
+			const pieces = at === 'words' ? [word] : splitAtHyphens(word);
 			pieces.forEach((piece, i) => {
 				const last = i === pieces.length - 1 ? 'space' : 'hyphen';
 				if (at !== 'syllables') return parts.push({ text: piece, then: last });
@@ -111,6 +119,23 @@ export function splitText(text: string, at: 'words' | 'hyphens' | 'syllables'): 
 		if (parts.length) parts[parts.length - 1].then = 'newline';
 	}
 	return parts;
+}
+
+/** Cuts a word after its hyphens, except those of a stutter, as in "W-why" or "th-that". */
+function splitAtHyphens(word: string): string[] {
+	const pieces: string[] = [];
+	for (const piece of word.split(/(?<=[^-]-+)(?=[\p{L}\d])/u)) {
+		const start = pieces
+			.at(-1)
+			?.match(/(?:^|[^\p{L}\d])(\p{L}{1,2})-+$/u)?.[1]
+			.toLowerCase();
+		const stutter =
+			start?.length === 1 ||
+			(start && piece.toLowerCase().startsWith(start) && /^\p{L}{3}/u.test(piece));
+		if (stutter) pieces.push(pieces.pop() + piece);
+		else pieces.push(piece);
+	}
+	return pieces;
 }
 
 function hyphenate(word: string): string[] {
@@ -302,7 +327,7 @@ function setAt(
 /**
  * Places the text in the shape at the style's size, or the best automatic one up to `normal`.
  * `scale` then makes automatic text smaller, to leave more space around it. The line breaks stay,
- * unless it now fits on one line of a flat shape.
+ * unless it now fits on one line of a flat shape. `cutEasily` splits words sooner than looks good.
  */
 export function layoutLettering(
 	typed: string,
@@ -310,7 +335,8 @@ export function layoutLettering(
 	style: TypesetStyle,
 	page: { width: number; height: number },
 	normal = normalFontSize(page),
-	scale = 1
+	scale = 1,
+	cutEasily = false
 ): Lettering {
 	const vertical = style.writingMode === 'vertical';
 	// Lettering is always drawn in capitals, which are wider than the typed text.
@@ -322,6 +348,7 @@ export function layoutLettering(
 
 	const ctx = document.createElement('canvas').getContext('2d')!;
 	ctx.font = fontOf(style, 100);
+	ctx.fontKerning = KERNING;
 	const spacing = style.letterSpacing ?? 0;
 	/** Measures each possible line once, for every size. */
 	const measured = (parts: Part[]) => {
@@ -367,7 +394,7 @@ export function layoutLettering(
 		let chosen = largest(whole, normal, smallest);
 		for (const [parts, { below, gain }] of [
 			[hyphens, HYPHEN_BREAK],
-			[split, SYLLABLE_BREAK]
+			[split, cutEasily ? EASY_BREAK : SYLLABLE_BREAK]
 		] as const) {
 			if (chosen && chosen.size >= normal * below) break;
 			const enough = (chosen?.size ?? 0) * gain;

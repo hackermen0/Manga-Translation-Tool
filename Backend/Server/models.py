@@ -1,7 +1,9 @@
 from __future__ import annotations
-from typing import List
+from typing import Annotated, List
 # pyrefly: ignore [missing-import]
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
+
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 
 
 class PointModel(BaseModel):
@@ -69,6 +71,15 @@ class BubblesPayload(BaseModel):
 class GlossaryEntryModel(BaseModel):
     source: str = Field(min_length=1)
     target: str = Field(min_length=1)
+
+
+class SeriesName(BaseModel):
+    name: Name
+
+
+class ChapterUpdate(BaseModel):
+    name: Name | None = None
+    series_id: str | None = None
 
 
 class GlossaryPayload(BaseModel):

@@ -103,9 +103,15 @@
 
 		<div class="flex items-center space-x-3">
 			{#if editorState.workspaceName}
-				<span class="text-xs font-semibold text-primary bg-primary/10 border border-primary/20 px-2.5 py-1 rounded-full">
-					Workspace: {editorState.workspaceName}
-				</span>
+				<a
+					href={`/series?id=${editorState.series?.id}`}
+					title={`${editorState.series?.name}: ${editorState.workspaceName}`}
+					class="text-xs font-semibold text-primary bg-primary/10 border border-primary/20 px-2.5 py-1 rounded-full max-w-72 truncate hover:bg-primary/20"
+				>
+					{editorState.series?.name === editorState.workspaceName
+						? editorState.workspaceName
+						: `${editorState.series?.name}: ${editorState.workspaceName}`}
+				</a>
 			{/if}
 			<a href="/" title="Back to the start screen" class="text-sm font-medium text-strong hover:underline">Bubblewright</a>
 		</div>

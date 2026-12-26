@@ -7,6 +7,7 @@ from typing import List
 from fastapi import APIRouter, UploadFile, File, HTTPException, Form
 from config import WORKSPACES_DIR
 from models import GlossaryPayload, ReorderRequest
+from services import series_store
 from services import workspace_store as store
 
 router = APIRouter(prefix="/api/workspace")
@@ -21,54 +22,31 @@ def natural_sort_key(s: str) -> list:
 
 @router.get("")
 async def list_workspaces():
-    """
-    Lists all available workspaces on disk and returns their metadata
-    (id, name, pages count, first page image, updated_at).
-    """
-    workspaces = []
-    if not WORKSPACES_DIR.exists():
-        return {"workspaces": []}
-
-    for path in WORKSPACES_DIR.iterdir():
-        if path.is_dir():
-            state_file = path / "chapter_data.json"
-            if state_file.exists():
-                try:
-                    with open(state_file, "r", encoding="utf-8") as f:
-                        data = json.load(f)
-
-                    mtime = state_file.stat().st_mtime
-                    pages = data.get("pages", [])
-
-                    workspaces.append(
-                        {
-                            "workspace_id": data.get("workspace_id", path.name),
-                            "name": data.get("name", data.get("workspace_id", path.name)),
-                            "pages_count": len(pages),
-                            "cover_url": pages[0].get("original_url") if pages else None,
-                            "updated_at": mtime,
-                        }
-                    )
-                except Exception as e:
-                    print(f"Error loading workspace {path.name}: {e}")
-
-    workspaces.sort(key=lambda x: x["updated_at"], reverse=True)
-    return {"workspaces": workspaces}
+    """Every chapter on disk, the most recently edited first."""
+    chapters = series_store.list_chapters()
+    return {"workspaces": sorted(chapters, key=lambda c: c["updated_at"], reverse=True)}
 
 
 @router.post("/create")
 async def create_workspace(
-    files: List[UploadFile] = File(...), name: str = Form(None)
+    files: List[UploadFile] = File(...),
+    name: str = Form(None),
+    series_id: str = Form(None),
+    series_name: str = Form(None),
 ):
     """
     Accepts a batch of manga pages, provisions a dedicated sandbox folder,
     saves the raw images, and generates the master tracking JSON.
+    The chapter goes in the series with `series_id`, or in a new one called `series_name`.
     """
     if not files or len(files) == 0:
         raise HTTPException(status_code=400, detail="No files uploaded.")
 
+    if series_id:
+        series_store.load(series_id)  # it must exist
+
     workspace_id = f"chapter_{uuid.uuid4().hex[:8]}"
-    session_dir = WORKSPACES_DIR / workspace_id
+    session_dir = store.session_dir(workspace_id)
 
     original_dir = session_dir / "original"
     inpainted_dir = session_dir / "inpainted"
@@ -81,7 +59,7 @@ async def create_workspace(
     chapter_state = {
         "workspace_id": workspace_id,
         "name": name if name else workspace_id,
-        "glossary": [],
+        "series_id": series_id,
         "pages": [],
     }
 
@@ -112,40 +90,34 @@ async def create_workspace(
             status_code=500, detail=f"Failed to write uploaded files: {str(e)}"
         )
 
-    state_file_path = session_dir / "chapter_data.json"
-    with open(state_file_path, "w", encoding="utf-8") as f:
-        json.dump(chapter_state, f, ensure_ascii=False, indent=2)
+    if not series_id:
+        series = series_store.create((series_name or "").strip() or chapter_state["name"])
+        chapter_state["series_id"] = series["series_id"]
+    store.save_state(workspace_id, chapter_state)
 
     return {
         "status": "success",
         "message": f"Workspace {workspace_id} created successfully with {len(files)} pages.",
-        "workspace": chapter_state,
+        "workspace": _with_series(workspace_id, chapter_state),
+    }
+
+
+def _with_series(workspace_id: str, state: dict) -> dict:
+    """The chapter as the editor wants it, with its series and the terms that holds."""
+    series = series_store.of_chapter(workspace_id)
+    return {
+        **state,
+        "series_id": series["series_id"],
+        "series_name": series["name"],
+        "glossary": series["terms"],
     }
 
 
 @router.get("/{workspace_id}")
 async def load_workspace(workspace_id: str):
-    """
-    Looks up an existing workspace directory by its ID and returns
-    the stored master chapter_data.json configuration state.
-    """
-    session_dir = WORKSPACES_DIR / workspace_id
-    state_file_path = session_dir / "chapter_data.json"
-
-    if not session_dir.exists() or not state_file_path.exists():
-        raise HTTPException(
-            status_code=404,
-            detail=f"Workspace session '{workspace_id}' not found on server disk.",
-        )
-
-    try:
-        with open(state_file_path, "r", encoding="utf-8") as f:
-            chapter_state = json.load(f)
-        return {"status": "success", "workspace": chapter_state}
-    except Exception as e:
-        raise HTTPException(
-            status_code=500, detail=f"Failed to read existing workspace state: {str(e)}"
-        )
+    """A saved chapter, with everything on its pages."""
+    state = store.load_state(workspace_id)
+    return {"status": "success", "workspace": _with_series(workspace_id, state)}
 
 
 @router.post("/{workspace_id}/reorder")
@@ -235,8 +207,6 @@ async def delete_page(workspace_id: str, page_id: str):
 
 @router.put("/{workspace_id}/glossary")
 async def update_glossary(workspace_id: str, payload: GlossaryPayload):
-    """Replaces the terms the translator must follow for this project."""
-    state = store.load_state(workspace_id)
-    state["glossary"] = [entry.model_dump() for entry in payload.glossary]
-    store.save_state(workspace_id, state)
-    return {"status": "success", "glossary": state["glossary"]}
+    """Replaces the terms the translator must follow, for every chapter of the series."""
+    terms = [entry.model_dump() for entry in payload.glossary]
+    return {"status": "success", "glossary": series_store.set_terms(workspace_id, terms)}

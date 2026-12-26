@@ -118,27 +118,42 @@ A good PSD file needs a page that is already split into parts, so these go in or
 - [ ] Paid image models for redrawing sound effects, as an option in Settings: off by default, showing the price and what is sent
 - [ ] Train on webtoons and coloured manga
 
-## 8. Context-aware translation
+## 8. Series: everything the translator knows
 
-The translator should know who is speaking, to whom, and what happened before, in this chapter and earlier ones. Gemini Helium got all 19 wrong lines right when it saw the page and had room to think, so what it is given matters more than the model.
+A series holds what its chapters share, and the translator gets the parts it needs for each page: who is speaking, to whom, and what happened before. Today each page is translated alone with an empty glossary, so names drift ("Tsudzura", "Tsuzura") and speakers get swapped. Gemini Helium got all 19 wrong lines right when it saw the page and had room to think, so what it is given matters more than the model.
 
-Each step is useful without the ones after it:
+- [x] **1. Try Magi v2** on the 39 pages of a chapter. It runs without PyTorch with the same results as the original, takes about 1 second a page and is 259 MB
+  - [x] It grouped both main characters across the whole chapter, even in flashbacks. Bystanders, hands and feet get mixed up
+  - [x] Speakers: right for 90% of bubbles with a tail, but only 60% of thoughts and narration without one. So trust it only when there is a tail
+- [x] **2. Series and chapters**
+  - [x] Today's workspaces become chapters, each in a series. Nothing on their pages changes
+  - [x] Start screen with series, a screen for one series with its chapters, and moving chapters between series
+- [ ] **3. Series manager**
+  - [ ] Characters as a graph: a face from the manga for each, and lines for how they are related and what they call each other
+  - [ ] A sheet for each character: names, pronouns, role, looks, way of speaking and notes
+  - [ ] Terms and running jokes, story notes, a summary for each chapter, and honorifics (kept by default)
+  - [ ] "What Gemini sees": the exact text for a page, with its cost
+  - [ ] Change a name on pages that are already translated
+  - [ ] Export and import a series
+- [ ] **4. Send it to Gemini**
+  - [ ] Only what a page needs, plus the last lines before it. Nothing extra for pages with only sound effects
+  - [ ] "Fill in from this chapter": suggest characters, relationships, terms, jokes and a summary in one request (about 1¢, an estimate)
+  - [ ] Compare a chapter with and without it, for both quality and cost
+- [ ] **5. Recognise characters and speakers** with Magi v2
+  - [ ] Group the same person across pages and chapters. Name, merge and split them, and learn from corrections
+  - [ ] Link each bubble that has a tail to its speaker, and let the user change it. Leave the others empty: a wrong speaker is worse than none
+  - [ ] Let "Fill in from this chapter" work out the speakers of thoughts and narration from their words
+  - [ ] An optional download that shows its licence first. The app works without it
 
-- [ ] **Story so far.** Send the last few translated lines of the previous page (about 0.01 to 0.02¢ more a page, an estimate)
-- [ ] **Series.** Let chapters belong to one manga, which holds what they share: glossary, characters and story notes. Each chapter is on its own today
-- [ ] **Character list.** Name, picture, pronouns, way of speaking and what they call each other. Written by the user first, then filled in by the steps below. Fixes "Akkun" and "Ak-kun"
-- [ ] **Recognise characters.** Find faces and bodies, group the same person across pages and chapters, and let the user name, merge and split the groups. Suggest names that are spoken in the dialogue
-- [ ] **Who says what.** Link each bubble to a character, using its tail, the panel and who is nearby. Show the link on the page so a wrong one can be corrected, and mark unsure ones: a wrong speaker is worse than none
-- [ ] **Remember earlier chapters.** Keep a short summary of each finished chapter, and send only the parts about the characters on the page
-- [ ] Compare each step on the same chapter with it on and off, for both quality and cost
+Keeping it cheap: characters and speakers are worked out on the user's computer, so they use no tokens. Only a few short lines are sent, never whole chapters or pictures of faces.
 
-Keeping it cheap: characters and speakers are worked out on the user's computer, so they use no tokens. Only a few short lines are sent, never whole chapters.
+About Magi v2:
 
-Possible starting points, checked on 25 December 2026:
-
-- [Magi v2 and v3](https://huggingface.co/ragavsachdeva/magiv2) already group characters, link speakers and name them across a chapter. Free for personal, research and non-commercial use only; anything else needs the author's permission. Its training pages include 1.5 million from MangaDex, with no sign that the artists agreed. Use it only privately, to compare our own model with; do not ship it, and do not train on its output
-- [Manga109Dialog](https://github.com/manga109/public-annotations) has 132,692 pairs of speaker and text, under CC BY 4.0, for training our own model. The pages come separately, from Manga109-s
-- Plan: train our own on Manga109-s. Its annotations mark faces and bodies with the name of each character, which covers recognising them, and Manga109Dialog covers who says what
+- [Its licence](https://huggingface.co/ragavsachdeva/magiv2) allows personal, research, non-commercial and not-for-profit use. That covers Bubblewright, but not someone who uses it for paid work
+- [ ] Ask the author whether we may host the converted model. Do not publish it before there is an answer
+- It has no code licence that fits AGPL-3.0, so none of its code is copied
+- Its training pages include 1.5 million from MangaDex, with no sign that the artists agreed. Do not train on its output
+- To replace it one day: train our own on Manga109-s, whose annotations mark faces and bodies with each character's name. [Manga109Dialog](https://github.com/manga109/public-annotations) has 132,692 pairs of speaker and text, under CC BY 4.0
 
 ## 9. Publish the models on Hugging Face
 

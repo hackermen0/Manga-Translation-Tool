@@ -14,12 +14,13 @@
 	import { Button } from '$lib';
 	import { editorState } from '$lib/stores/Editor.svelte';
 	import {
-		apiListWorkspaces,
+		apiListSeries,
 		apiLoadWorkspace,
-		type WorkspaceMetadata
+		type SeriesMetadata
 	} from '$lib/stores/EditorApi';
 	import { ACCEPTED_IMAGE_TYPES } from './images';
-	import NewWorkspaceDialog from './NewWorkspaceDialog.svelte';
+	import { count } from '$lib/components/Library/editedAgo';
+	import NewChapterDialog from '$lib/components/Library/NewChapterDialog.svelte';
 	import FolderOpen from '@lucide/svelte/icons/folder-open';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Loader2 from '@lucide/svelte/icons/loader-2';
@@ -29,21 +30,21 @@
 
 	let dropdownOpen = $state(false);
 	let dropdownRef = $state<HTMLDivElement | null>(null);
-	let isLoadingWorkspaces = $state(false);
+	let isLoading = $state(false);
 
-	let workspaces = $state<WorkspaceMetadata[]>([]);
+	let series = $state<SeriesMetadata[]>([]);
 
-	// Pages picked for a new workspace; the naming dialog shows while there are any
+	// Pages picked for a new chapter; the naming dialog shows while there are any
 	let selectedFiles = $state<File[]>([]);
 
-	async function fetchWorkspaces() {
-		isLoadingWorkspaces = true;
+	async function fetchSeries() {
+		isLoading = true;
 		try {
-			workspaces = await apiListWorkspaces();
+			series = await apiListSeries();
 		} catch (err) {
-			console.error('Failed to fetch workspaces:', err);
+			console.error('Failed to fetch the series:', err);
 		} finally {
-			isLoadingWorkspaces = false;
+			isLoading = false;
 		}
 	}
 
@@ -51,7 +52,7 @@
 		e.stopPropagation();
 		dropdownOpen = !dropdownOpen;
 		if (dropdownOpen) {
-			fetchWorkspaces();
+			fetchSeries();
 		}
 	}
 
@@ -61,19 +62,19 @@
 		}
 	}
 
-	async function selectWorkspace(workspaceId: string) {
+	async function openChapter(workspaceId: string) {
 		dropdownOpen = false;
 		if (editorState.workspaceId === workspaceId) return;
 
 		try {
 			editorState.initWorkspace(await apiLoadWorkspace(workspaceId));
 		} catch (error) {
-			console.error('Failed to load workspace:', error);
-			alert('Error loading the workspace.');
+			console.error('Failed to load chapter:', error);
+			alert('That chapter could not be opened. Is the server running?');
 		}
 	}
 
-	function triggerNewWorkspace(e: MouseEvent) {
+	function addPages(e: MouseEvent) {
 		e.stopPropagation();
 		dropdownOpen = false;
 		if (fileInput) {
@@ -116,37 +117,39 @@
 			<div
 				class="flex items-center justify-between border-b border-line-soft px-4 py-2 text-xs font-semibold tracking-wider text-muted uppercase"
 			>
-				<span>Select Workspace</span>
-				{#if isLoadingWorkspaces}
+				<span>Open a chapter</span>
+				{#if isLoading}
 					<Loader2 class="h-3 w-3 animate-spin text-faint" />
 				{/if}
 			</div>
 
 			<div class="max-h-60 overflow-y-auto py-1">
-				{#if isLoadingWorkspaces && workspaces.length === 0}
+				{#if isLoading && series.length === 0}
 					<div class="flex items-center gap-2 px-4 py-3 text-sm text-faint">
 						<Loader2 class="text-primary h-4 w-4 animate-spin" />
-						<span>Loading workspaces...</span>
+						<span>Loading...</span>
 					</div>
-				{:else if workspaces.length === 0}
-					<div class="px-4 py-3 text-sm text-faint italic">No workspaces found.</div>
+				{:else if series.length === 0}
+					<div class="px-4 py-3 text-sm text-faint italic">Nothing saved yet.</div>
 				{:else}
-					{#each workspaces as ws}
-						<button
-							class="flex w-full items-center justify-between border-l-4 px-4 py-2.5 text-left text-sm transition-all duration-150 hover:bg-sunken {editorState.workspaceId ===
-							ws.workspace_id
-								? 'bg-primary/5 text-primary border-primary font-semibold'
-								: 'border-transparent text-strong hover:text-ink'}"
-							onclick={() => selectWorkspace(ws.workspace_id)}
-						>
-							<span class="truncate pr-2">{ws.name}</span>
-							<span
-								class="shrink-0 rounded-full border border-line bg-well px-1.5 py-0.5 text-xs text-faint"
+					{#each series.filter((s) => s.chapters.length) as { series_id, name, chapters } (series_id)}
+						<p class="truncate px-4 pt-2 pb-1 text-xs font-semibold text-soft" title={name}>{name}</p>
+						{#each chapters as chapter (chapter.workspace_id)}
+							<button
+								class="flex w-full items-center justify-between border-l-4 px-4 py-2 text-left text-sm transition-all duration-150 hover:bg-sunken {editorState.workspaceId ===
+								chapter.workspace_id
+									? 'bg-primary/5 text-primary border-primary font-semibold'
+									: 'border-transparent text-strong hover:text-ink'}"
+								onclick={() => openChapter(chapter.workspace_id)}
 							>
-								{ws.pages_count}
-								{ws.pages_count === 1 ? 'page' : 'pages'}
-							</span>
-						</button>
+								<span class="truncate pr-2">{chapter.name}</span>
+								<span
+									class="shrink-0 rounded-full border border-line bg-well px-1.5 py-0.5 text-xs text-faint"
+								>
+									{count(chapter.pages_count, 'page')}
+								</span>
+							</button>
+						{/each}
 					{/each}
 				{/if}
 			</div>
@@ -154,14 +157,18 @@
 			<div class="mt-1 border-t border-line-soft pt-1">
 				<button
 					class="text-primary flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm font-semibold transition-all duration-150 hover:bg-sunken"
-					onclick={triggerNewWorkspace}
+					onclick={addPages}
 				>
 					<Plus class="text-primary h-4 w-4" />
-					New Workspace...
+					New chapter...
 				</button>
 			</div>
 		</div>
 	{/if}
 </div>
 
-<NewWorkspaceDialog bind:files={selectedFiles} />
+<NewChapterDialog
+	bind:files={selectedFiles}
+	{series}
+	into={series.find((s) => s.series_id === editorState.series?.id)}
+/>

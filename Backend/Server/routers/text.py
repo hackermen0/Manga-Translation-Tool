@@ -6,6 +6,7 @@ from PIL import Image
 
 import dependencies
 from models import TranslateRequest
+from services import series_store
 from services import translation_jobs as jobs
 from services import workspace_store as store
 from translation import plan, settings, usage
@@ -107,7 +108,7 @@ def _translate(
         ids = {b["id"] for b in todo.ask}
         texts, spent = dependencies.get_manga_translator().translate_page(
             [b for b in ordered if b["id"] in ids],
-            glossary=plan.terms_in(state.get("glossary", []), page["bubbles"]),
+            glossary=plan.terms_in(series_store.of_chapter(workspace_id)["terms"], page["bubbles"]),
             image_path=image_path if chosen.send_image else None,
             context=plan.context_for(todo.ask, ordered),
             # Someone was not happy with this one, so it is worth a little more.

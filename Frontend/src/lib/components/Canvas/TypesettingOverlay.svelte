@@ -3,7 +3,7 @@
 	import { DEFAULT_TYPESET_STYLE } from '$lib/stores/Editor.svelte';
 	import { layoutBubble } from '$lib/export/bubbleLayout';
 	import { letteringSize } from '$lib/stores/LetteringSize.svelte';
-	import { fontOf } from '$lib/export/textLayout';
+	import { fontOf, KERNING } from '$lib/export/textLayout';
 	import { renderSfx } from '$lib/sfx/renderSfx';
 	import type { MangaBubble } from '$lib/stores/Editor.svelte';
 	let { intrinsicWidth, intrinsicHeight, interactive = true } = $props<{
@@ -361,7 +361,7 @@
 				{:else if bubble.en_text?.trim()}
 					{@const { fontSize, pieces, box } = layOut(bubble)}
 					{@const dragging = interactive && editorState.activeTypesettingTool === 'drag'}
-					{@const lettering = `font: ${fontOf(style, fontSize)}; letter-spacing: ${style.letterSpacing ?? 0}px;`}
+					{@const lettering = `font: ${fontOf(style, fontSize)}; font-kerning: ${KERNING}; letter-spacing: ${style.letterSpacing ?? 0}px;`}
 					<g
 						style="cursor: {dragging ? 'move' : interactive && editorState.activeTypesettingTool === 'edit' ? 'default' : 'pointer'};"
 						class="{interactive ? 'pointer-events-auto' : 'pointer-events-none'} select-none"

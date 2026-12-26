@@ -5,7 +5,7 @@ import { renderSfx } from '$lib/sfx/renderSfx';
 import { createStrokeCanvas, drawStrokes } from './strokes';
 import { letteringSize } from '$lib/stores/LetteringSize.svelte';
 import { layoutBubble } from './bubbleLayout';
-import { fontOf, getBBox, type LetteringPiece } from './textLayout';
+import { fontOf, getBBox, KERNING, type LetteringPiece } from './textLayout';
 
 /** How the finished page is combined with the original in the quality-check view. */
 export type CompareView =
@@ -108,6 +108,7 @@ function drawLettering(ctx: CanvasRenderingContext2D, page: MangaPage) {
 			);
 			ctx.save();
 			ctx.font = fontOf(style, fontSize);
+			ctx.fontKerning = KERNING;
 			ctx.letterSpacing = `${style.letterSpacing ?? 0}px`;
 			drawPieces(ctx, pieces, style);
 			ctx.restore();

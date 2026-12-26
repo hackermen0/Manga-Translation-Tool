@@ -6,6 +6,7 @@ import cv2
 import numpy as np
 
 import dependencies
+from services.bubble_finder import find_bubbles
 from sfx_detection.masker import extract_sfx_mask_and_contours
 
 
@@ -41,8 +42,7 @@ def find_page_sfx(image_path: str, known_bubbles: list[list[tuple]]) -> list[lis
     image = cv2.imread(image_path)
     if image is None:
         raise ValueError("the original image could not be read")
-    detected = dependencies.get_bubble_detector().process_page(image_path, conf=0.2)
-    masks = [b["mask"] for b in detected["bubbles"]]
+    masks = [b["mask"] for b in find_bubbles(image_path)]
     for points in known_bubbles:
         mask = np.zeros(image.shape[:2], np.uint8)
         if len(points) >= 3:

@@ -5,8 +5,8 @@ import cv2
 # pyrefly: ignore [missing-import]
 from fastapi import APIRouter, HTTPException
 
-import dependencies
 from services import workspace_store as store
+from services.bubble_finder import find_bubbles
 from services.sfx_finder import find_sfx
 
 router = APIRouter(prefix="/api/workspace")
@@ -38,10 +38,9 @@ async def detect_bubbles(workspace_id: str, page_id: str):
     _, page = store.load_page(workspace_id, page_id)
     image_path = store.original_image_path(workspace_id, page)
 
-    payload = dependencies.get_bubble_detector().process_page(str(image_path), conf=0.2)
     bubbles = [
         _to_frontend_bubble(b["bubble_id"], b["points"], is_sfx=False)
-        for b in payload["bubbles"]
+        for b in find_bubbles(str(image_path))
     ]
     return _save_detection(workspace_id, page_id, bubbles, sfx_searched=False)
 
@@ -56,12 +55,12 @@ async def detect_sfx(workspace_id: str, page_id: str):
     if image is None:
         raise HTTPException(status_code=500, detail="Failed to load image")
 
-    detected = dependencies.get_bubble_detector().process_page(str(image_path), conf=0.2)
-    found = find_sfx(image, [b["mask"] for b in detected["bubbles"]])
+    detected = find_bubbles(str(image_path))
+    found = find_sfx(image, [b["mask"] for b in detected])
 
     bubbles = [
         _to_frontend_bubble(b["bubble_id"], b["points"], is_sfx=False)
-        for b in detected["bubbles"]
+        for b in detected
     ]
     for next_id, points in enumerate(found, start=len(bubbles) + 1):
         bubbles.append(_to_frontend_bubble(next_id, points, is_sfx=True))

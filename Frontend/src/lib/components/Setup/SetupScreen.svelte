@@ -78,7 +78,7 @@
 					<Button onclick={() => modelSetup.tryAgain()}>Try again</Button>
 				{/if}
 				<Button variant="outline" onclick={() => (modelSetup.inBackground = true)}>
-					Go to my workspaces
+					Go to my series
 				</Button>
 				<p class="text-xs text-soft">
 					{failed

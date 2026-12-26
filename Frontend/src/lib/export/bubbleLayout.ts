@@ -87,9 +87,11 @@ export function layoutBubble(
 	if (plain.pieces.length === 0) return plain;
 
 	const room = roomBeside(bubble, bubbles, page);
+	// How small the original was, which one long English word must not decide.
+	const { fontSize } = layoutLettering(bubble.en_text, bubble.points, style, page, normal, 1, true);
 	const largest = Math.max(
-		plain.fontSize,
-		Math.floor(2 * Math.min(plain.fontSize * MOST_GROWTH, normal * GROWN_SIZE)) / 2
+		fontSize,
+		Math.floor(2 * Math.min(fontSize * MOST_GROWTH, normal * GROWN_SIZE)) / 2
 	);
 	// Large letters are good, and so are whole words and a block not much taller than wide.
 	const worth = ({ fontSize, box, pieces }: Lettering) =>

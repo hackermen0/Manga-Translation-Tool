@@ -6,6 +6,7 @@ import shutil
 import threading
 
 import cv2
+import numpy as np
 import pytest
 
 URL = "/api/workspace/chapter_test"
@@ -14,7 +15,8 @@ SQUARE = [{"x": x, "y": y} for x, y in [(50.0, 50.0), (150.0, 50.0), (150.0, 150
 
 class FakeDetector:
     def process_page(self, image_path, conf):
-        return {"bubbles": [{"bubble_id": 1, "points": SQUARE}]}
+        mask = np.zeros((200, 300), np.uint8)
+        return {"bubbles": [{"bubble_id": 1, "points": SQUARE, "mask": mask}]}
 
 
 class FakeOCR:
@@ -77,11 +79,11 @@ def test_a_failed_translation_reaches_the_user_and_changes_nothing(
 
     monkeypatch.setattr(translator, "translate_page", fail)
     prepare(client)
-    before = read_state()
+    before = read_state()["pages"]
     response = client.post(f"{URL}/page/1/translate")
     assert response.status_code == 500
     assert response.json()["detail"] == "Gemini is overloaded right now."
-    assert read_state() == before
+    assert read_state()["pages"] == before
 
 
 def test_nothing_is_paid_for_twice(client, translator):

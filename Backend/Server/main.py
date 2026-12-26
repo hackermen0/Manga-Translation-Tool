@@ -18,6 +18,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from config import WORKSPACES_DIR
+from routers.series import router as series_router
 from routers.workspace import router as workspace_router
 from routers.page import router as page_router
 from routers.detection import router as detection_router
@@ -84,6 +85,7 @@ class SimpleCORSMiddleware:
 
 app.mount("/workspaces", SimpleCORSMiddleware(StaticFiles(directory=str(WORKSPACES_DIR))), name="workspaces")
 
+app.include_router(series_router)
 app.include_router(workspace_router)
 app.include_router(page_router)
 app.include_router(detection_router)
