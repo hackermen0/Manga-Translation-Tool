@@ -22,7 +22,7 @@ MODELS_DIR = Path(os.environ.get("BUBBLEWRIGHT_DATA_DIR") or Path(__file__).pare
 # All links name an exact version, so they keep working if a file changes or moves.
 REPOSITORY_URL = (
     "https://raw.githubusercontent.com/hackermen0/Bubblewright/"
-    "d65395422fa338839982d1d6eefc406f886ce3fe/Backend/models"
+    "dd474e839f15d00a57087147cb6221372a37f18d/Backend/models"
 )
 BUBBLES_URL = (
     "https://huggingface.co/bubblewright/manga-speech-bubble-segmentation/resolve/"
