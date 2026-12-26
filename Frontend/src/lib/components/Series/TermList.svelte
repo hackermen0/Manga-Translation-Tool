@@ -5,6 +5,7 @@
 	import { Button } from '$lib';
 	import { field } from '$lib/components/Library/field';
 	import type { Term } from '$lib/series/story';
+	import { decline, termKey } from '$lib/series/suggestions';
 	import { seriesState } from '$lib/stores/Series.svelte';
 
 	interface Props {
@@ -81,7 +82,12 @@
 						class="h-8 w-8"
 						title={`Delete ${term.target || term.source || `${one} ${i + 1}`}`}
 						icon={Trash2}
-						onclick={() => seriesState.edit(`remove ${++steps}`, (s) => void s[list].splice(i, 1))}
+						onclick={() =>
+							seriesState.edit(`remove ${++steps}`, (s) => {
+								if (term.source.trim())
+									decline(s, termKey(list === 'terms' ? 'term' : 'joke', term.source));
+								s[list].splice(i, 1);
+							})}
 					/>
 				</div>
 			{/each}

@@ -18,6 +18,7 @@ import {
     apiRunOcr,
     apiRunTranslation,
     apiEndTranslationWait,
+    apiLoadWorkspace,
     apiSaveBubbles,
     apiSaveRedrawingStrokes,
     apiRunInpainting,
@@ -160,6 +161,15 @@ class EditorState {
         if (this.pages.length > 0) {
             this.setActivePage(this.pages[0].pageId);
         }
+    }
+
+    /** Gets the open chapter from the server again if it was changed somewhere else. */
+    async reloadIfOpen(workspaceIds: string[]) {
+        const open = this.workspaceId;
+        if (!open || !workspaceIds.includes(open)) return;
+        const page = this.activePageId;
+        this.initWorkspace(await apiLoadWorkspace(open));
+        if (page) this.setActivePage(page);
     }
 
     /** For chapters that are deleted: closes the open one if it is among them. */

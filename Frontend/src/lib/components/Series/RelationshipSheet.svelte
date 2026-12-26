@@ -2,6 +2,7 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { Button } from '$lib';
 	import { nameOf, type Relationship, type Story } from '$lib/series/story';
+	import { decline, relationshipKey } from '$lib/series/suggestions';
 	import { seriesState } from '$lib/stores/Series.svelte';
 	import type { Selection } from './CharacterMap.svelte';
 	import Face from './Face.svelte';
@@ -19,9 +20,12 @@
 	let b = $derived(story.characters.find((c) => c.id === relationship.b));
 
 	function remove() {
+		// Looked up first: without a selection there is no relationship here any more
 		const { id } = relationship;
+		const key = a && b && relationshipKey(a, b);
 		selected = null;
 		seriesState.edit(`remove ${id}`, (s) => {
+			if (key) decline(s, key);
 			s.relationships = s.relationships.filter((r) => r.id !== id);
 		});
 	}

@@ -17,7 +17,8 @@ const story = (): Story => ({
 	characters: [],
 	relationships: [],
 	terms: [],
-	jokes: []
+	jokes: [],
+	declined: []
 });
 
 describe('changeName', () => {

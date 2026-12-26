@@ -120,7 +120,7 @@ A good PSD file needs a page that is already split into parts, so these go in or
 
 ## 8. Series: everything the translator knows
 
-A series holds what its chapters share, and the translator gets the parts it needs for each page: who is speaking, to whom, and what happened before. Today each page is translated alone with an empty glossary, so names drift ("Tsudzura", "Tsuzura") and speakers get swapped. Gemini Helium got all 19 wrong lines right when it saw the page and had room to think, so what it is given matters more than the model.
+A series holds what its chapters share, and the translator gets the parts it needs for each page: who is speaking, to whom, and what happened before. Before, each page was translated alone with an empty glossary, so names drifted ("Tsudzura", "Tsuzura") and speakers got swapped. Gemini Helium got all 19 wrong lines right when it saw the page and had room to think, so what it is given matters more than the model.
 
 - [x] **1. Try Magi v2** on the 39 pages of a chapter. It runs without PyTorch with the same results as the original, takes about 1 second a page and is 259 MB
   - [x] It grouped both main characters across the whole chapter, even in flashbacks. Bystanders, hands and feet get mixed up
@@ -136,14 +136,14 @@ A series holds what its chapters share, and the translator gets the parts it nee
   - [x] "What Gemini sees": the exact text for a page, with its cost
   - [x] Change a name on pages that are already translated
   - [x] Export and import a series
-- [ ] **4. Send it to Gemini**
-  - [ ] Only what a page needs, plus the last lines before it. Nothing extra for pages with only sound effects
-  - [ ] "Fill in from this chapter": suggest characters, relationships, terms, jokes and a summary in one request (about 1¢, an estimate)
-  - [ ] Compare a chapter with and without it, for both quality and cost
+- [x] **4. Send it to Gemini**
+  - [x] Only what a page needs, plus the last lines before it. Nothing extra for pages with only sound effects
+  - [x] "Fill in from a chapter": suggest characters, relationships, terms, jokes and a summary in one request (1.1¢ at full price for 39 pages, half of that at half price). The user ticks what to keep; nothing they wrote is replaced, and what they skip or delete is not suggested again
+  - [x] Compare 18 pages with and without it: every name is right with it, some speakers too, and the tone is steadier. Two short lines got worse. It adds about 430 tokens a page, or 0.03¢ at half price. More thinking made no real difference for 3 to 4 times the price
 - [ ] **5. Recognise characters and speakers** with Magi v2
   - [ ] Group the same person across pages and chapters. Name, merge and split them, and learn from corrections
   - [ ] Link each bubble that has a tail to its speaker, and let the user change it. Leave the others empty: a wrong speaker is worse than none
-  - [ ] Let "Fill in from this chapter" work out the speakers of thoughts and narration from their words
+  - [ ] Let "Fill in from a chapter" work out the speakers of thoughts and narration from their words
   - [ ] An optional download that shows its licence first. The app works without it
 
 Keeping it cheap: characters and speakers are worked out on the user's computer, so they use no tokens. Only a few short lines are sent, never whole chapters or pictures of faces.

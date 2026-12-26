@@ -145,10 +145,17 @@ def context_for(asked: list[dict], ordered: list[dict]) -> list[dict]:
 def terms_in(glossary: list[dict[str, str]], bubbles: list[dict]) -> list[dict[str, str]]:
     """The glossary entries this page may need. Two characters in a row are enough, since
     names are often partly misread."""
-    text = "\n".join(_japanese(b) for b in bubbles)
+    text = text_of(bubbles)
+    return [
+        e for e in glossary
+        if e["source"].strip() and e["target"].strip() and appears_in(e["source"], text)
+    ]
 
-    def appears(source: str) -> bool:
-        pairs = [source[i : i + 2] for i in range(len(source) - 1)] or [source]
-        return any(pair in text for pair in pairs)
 
-    return [e for e in glossary if e["source"].strip() and e["target"].strip() and appears(e["source"])]
+def text_of(bubbles: list[dict]) -> str:
+    return "\n".join(_japanese(b) for b in bubbles)
+
+
+def appears_in(source: str, text: str) -> bool:
+    pairs = [source[i : i + 2] for i in range(len(source) - 1)] or [source]
+    return any(pair in text for pair in pairs)

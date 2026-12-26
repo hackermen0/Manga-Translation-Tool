@@ -6,6 +6,7 @@
 	import FileUp from '@lucide/svelte/icons/file-up';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Redo from '@lucide/svelte/icons/redo';
+	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Undo from '@lucide/svelte/icons/undo';
 	import { Button, editorState } from '$lib';
@@ -16,20 +17,23 @@
 	import { LANGUAGES } from '$lib/components/Library/languages';
 	import ChaptersTab from '$lib/components/Series/ChaptersTab.svelte';
 	import CharactersTab from '$lib/components/Series/CharactersTab.svelte';
+	import FillInDialog from '$lib/components/Series/FillInDialog.svelte';
 	import GeminiTab from '$lib/components/Series/GeminiTab.svelte';
 	import NameChangeDialog from '$lib/components/Series/NameChangeDialog.svelte';
 	import StoryTab from '$lib/components/Series/StoryTab.svelte';
+	import SuggestionsDialog from '$lib/components/Series/SuggestionsDialog.svelte';
 	import TermList from '$lib/components/Series/TermList.svelte';
 	import { addStory, changeName } from '$lib/series/story';
 	import {
 		apiChangeTexts,
 		apiExportStory,
 		apiListSeries,
-		apiLoadWorkspace,
 		apiReadStoryFile,
 		apiSeriesTexts,
+		apiWaitingSuggestions,
 		type SeriesMetadata,
-		type TextChange
+		type TextChange,
+		type WaitingSuggestions
 	} from '$lib/stores/EditorApi';
 	import { seriesState } from '$lib/stores/Series.svelte';
 
@@ -61,6 +65,12 @@
 	/** What was just done, with a way back if there is one. */
 	let done = $state<{ text: string; undo?: () => Promise<void> } | null>(null);
 
+	/** Suggestions from chapters that the user has not looked at yet. */
+	let waiting = $state<WaitingSuggestions[]>([]);
+	let reviewing = $state<WaitingSuggestions | null>(null);
+	let isFillingIn = $state(false);
+	let charactersTab = $state<CharactersTab | null>(null);
+
 	onMount(() => {
 		// Read here, as the page is built before anyone has asked for a series
 		const asked = new URLSearchParams(location.search);
@@ -78,10 +88,19 @@
 	async function loadStory(seriesId: string) {
 		try {
 			await seriesState.open(seriesId);
+			waiting = await apiWaitingSuggestions(seriesId);
 		} catch (err) {
 			console.error('Failed to load the series:', err);
 			error = 'The characters and notes could not be loaded. Check the server, then reload.';
 		}
+	}
+
+	async function showSuggestions(isClosed: boolean) {
+		waiting = await apiWaitingSuggestions(id);
+		// Whoever closed the window is doing something else, and sees that they are waiting
+		if (isClosed) return;
+		isFillingIn = false;
+		reviewing = waiting.at(-1) ?? null;
 	}
 
 	function show(name: Tab) {
@@ -112,12 +131,7 @@
 	async function changeTexts(changes: TextChange[]) {
 		const changed = await apiChangeTexts(id, changes);
 		// The editor would otherwise save the old text again
-		const open = editorState.workspaceId;
-		if (open && changes.some((c) => c.workspace_id === open)) {
-			const page = editorState.activePageId;
-			editorState.initWorkspace(await apiLoadWorkspace(open));
-			if (page) editorState.setActivePage(page);
-		}
+		await editorState.reloadIfOpen(changes.map((c) => c.workspace_id));
 		return changed;
 	}
 
@@ -252,6 +266,19 @@
 						</span>
 					{/if}
 					<Button
+						variant="outline"
+						size="sm"
+						class="mr-2 h-8"
+						title={series.chapters.length
+							? 'Let Gemini suggest characters, terms and a summary'
+							: 'Add a chapter first'}
+						icon={Sparkles}
+						disabled={series.chapters.length === 0}
+						onclick={() => (isFillingIn = true)}
+					>
+						Fill in from a chapter
+					</Button>
+					<Button
 						variant="ghost"
 						size="icon"
 						class="h-8 w-8"
@@ -303,6 +330,15 @@
 		{#if error}
 			<p role="alert" class="text-danger mt-3 text-sm">{error}</p>
 		{/if}
+		{#if waiting.length && story && tab !== 'chapters'}
+			<div
+				role="status"
+				class="border-line-soft bg-surface text-ink mt-4 flex items-center justify-between gap-4 rounded-lg border px-4 py-2 text-sm"
+			>
+				Suggestions from {waiting.map((w) => w.chapter).join(', ')} are waiting for you.
+				<Button size="sm" class="h-8" onclick={() => (reviewing = waiting[0])}>Look at them</Button>
+			</div>
+		{/if}
 		{#if done}
 			<p role="status" class="text-strong mt-3 text-sm">
 				{done.text}
@@ -319,7 +355,12 @@
 				<ChaptersTab bind:all={all} series={series} bind:error={error} onmoved={movedTo} />
 			{:else if story}
 				{#if tab === 'characters'}
-					<CharactersTab story={story} chapters={series.chapters} onrenamed={offerNewName} />
+					<CharactersTab
+						bind:this={charactersTab}
+						story={story}
+						chapters={series.chapters}
+						onrenamed={offerNewName}
+					/>
 				{:else if tab === 'terms'}
 					<div class="flex max-w-4xl flex-col gap-10">
 						<TermList
@@ -362,6 +403,27 @@
 
 {#if renaming}
 	<NameChangeDialog {...renaming} onclose={() => (renaming = null)} onagreed={useNewName} />
+{/if}
+
+{#if isFillingIn && series}
+	<FillInDialog
+		chapters={series.chapters}
+		onclose={() => (isFillingIn = false)}
+		onfilled={showSuggestions}
+		onfailed={(message) => (error = message)}
+	/>
+{:else if reviewing && story && series}
+	<SuggestionsDialog
+		story={story}
+		waiting={reviewing}
+		chapter={series.chapters.find((c) => c.workspace_id === reviewing?.workspace_id)}
+		onclose={() => (reviewing = null)}
+		ondone={async () => {
+			waiting = await apiWaitingSuggestions(id);
+			reviewing = null;
+			charactersTab?.showAll();
+		}}
+	/>
 {/if}
 
 {#if isEditing && all && series}

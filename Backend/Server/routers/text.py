@@ -9,7 +9,7 @@ from models import TranslateRequest
 from services import series_store
 from services import translation_jobs as jobs
 from services import workspace_store as store
-from translation import plan, settings, translate, usage
+from translation import plan, settings, story, translate, usage
 from translation.patience import Patience
 
 router = APIRouter(prefix="/api/workspace")
@@ -132,7 +132,43 @@ def _what_to_send(
         "glossary": plan.terms_in(known["terms"], page["bubbles"]),
         "image_path": image_path if chosen.send_image else None,
         "context": plan.context_for(asked, ordered),
+        "background": _background(workspace_id, page, asked, known, chosen.send_image),
     }
+
+
+def _background(
+    workspace_id: str, page: dict, asked: list[dict], known: dict, with_image: bool
+) -> list[str]:
+    if all(b.get("is_sfx") for b in asked):
+        return []
+    state = store.load_state(workspace_id)
+    # Chapters in the order of their names, so the last one is the one before this.
+    chapters = series_store.chapters_of(state["series_id"])
+    here = next(i for i, c in enumerate(chapters) if c["workspace_id"] == workspace_id)
+    return story.background(
+        known,
+        plan.text_of(page["bubbles"]),
+        summary=state.get("summary", ""),
+        last_summary=chapters[here - 1]["summary"] if here else "",
+        lines_before=_lines_before(workspace_id, state["pages"], page["page_id"]),
+        with_looks=with_image,
+    )
+
+
+def _lines_before(workspace_id: str, pages: list[dict], page_id: str) -> list[str]:
+    """The last English before a page, from the two pages in front of it."""
+    here = next(i for i, p in enumerate(pages) if p["page_id"] == page_id)
+    lines: list[str] = []
+    for page in pages[max(0, here - 2) : here]:
+        spoken = [
+            b for b in page.get("bubbles", [])
+            if not b.get("is_sfx") and (b.get("en_text") or "").strip()
+        ]
+        if spoken:
+            with Image.open(store.original_image_path(workspace_id, page)) as image:
+                spoken = plan.reading_order(spoken, *image.size)
+        lines += [" ".join(b["en_text"].split()) for b in spoken]
+    return lines[-story.LINES_BEFORE :]
 
 
 def _translate(

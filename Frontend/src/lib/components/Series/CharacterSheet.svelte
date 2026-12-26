@@ -11,6 +11,7 @@
 		type Character,
 		type Story
 	} from '$lib/series/story';
+	import { characterKey, decline } from '$lib/series/suggestions';
 	import type { ChapterMetadata } from '$lib/stores/EditorApi';
 	import { seriesState } from '$lib/stores/Series.svelte';
 	import type { Selection } from './CharacterMap.svelte';
@@ -53,9 +54,14 @@
 	}
 
 	function remove() {
+		// Looked up first: without a selection there is no character here any more
 		const { id } = character;
+		const key = characterKey(character);
 		selected = null;
-		seriesState.edit(`remove ${id}`, (s) => removeCharacter(s, id));
+		seriesState.edit(`remove ${id}`, (s) => {
+			decline(s, key);
+			removeCharacter(s, id);
+		});
 	}
 
 	/** A menu that does something and then shows its first line again. */

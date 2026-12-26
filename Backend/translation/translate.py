@@ -43,7 +43,11 @@ class TranslationError(Exception):
 
 
 def build_instructions(
-    has_image: bool, has_art: bool, has_context: bool, terms: list[dict[str, str]]
+    has_image: bool,
+    has_art: bool,
+    has_context: bool,
+    terms: list[dict[str, str]],
+    background: list[str] | None = None,
 ) -> str:
     """The instructions, with only the parts that this page needs."""
     lines = ["You translate manga from Japanese into natural, concise English for lettering."]
@@ -72,9 +76,12 @@ def build_instructions(
     if has_image:
         lines.append("Use the picture to see who is speaking and what a sound effect describes.")
     lines.append("Keep each character's voice. A sentence may continue in the next entry.")
+    lines += background or []
     if terms:
+        noted = [f" ({t['note'].strip()})" if t.get("note", "").strip() else "" for t in terms]
         lines.append(
-            "Always translate: " + "; ".join(f"{t['source']} = {t['target']}" for t in terms)
+            "Always translate: "
+            + "; ".join(f"{t['source']} = {t['target']}{note}" for t, note in zip(terms, noted))
         )
     lines.append("Reply with one line per entry and nothing else: id|English")
     return "\n".join(lines)
@@ -111,6 +118,7 @@ def write_request(
     terms: list[dict[str, str]],
     context: list[dict],
     view: tuple[int, int, int, int] | None,
+    background: list[str] | None = None,
 ) -> tuple[str, str]:
     """All the text that is sent: the instructions and the input."""
     instructions = build_instructions(
@@ -118,6 +126,7 @@ def write_request(
         has_art=any(e.get("is_sfx") for e in entries),
         has_context=bool(context),
         terms=terms,
+        background=background,
     )
     return instructions, build_input(entries, context, view)
 
@@ -220,13 +229,14 @@ def preview(
     glossary: list[dict[str, str]],
     image_path: Path | None,
     context: list[dict],
+    background: list[str] | None = None,
 ) -> dict:
     """What translate_page would send for the same arguments, and about how many tokens it takes."""
     view, picture_tokens = None, 0
     if image_path:
         _, _, view, detail = page_picture(image_path, entries)
         picture_tokens = IMAGE_TOKENS[detail]
-    instructions, text = write_request(entries, glossary, context, view)
+    instructions, text = write_request(entries, glossary, context, view, background)
     japanese = "".join(e.get("ja_text") or "" for e in entries)
     return {
         "instructions": instructions,
@@ -349,13 +359,14 @@ class MangaTranslationEngine:
         glossary: list[dict[str, str]] | None = None,
         image_path: Path | None = None,
         context: list[dict] | None = None,
+        background: list[str] | None = None,
         careful: bool = False,
         patience: Patience | None = None,
     ) -> tuple[dict[int, str], dict]:
         """
         Translate the entries, given in reading order. Returns the English by bubble id and what
         it cost. Entries Gemini skipped are missing; those with nothing to translate are ''.
-        `careful` allows some thinking, which costs more but gets difficult lines right.
+        `background` is what story.py says about the page. `careful` allows some thinking, which costs more but gets difficult lines right.
         Through `patience` the user can stop this, which raises Stopped, or get a half-price
         page at full price after all.
         """
@@ -366,7 +377,9 @@ class MangaTranslationEngine:
             if image_path:
                 data, mime, view, detail = page_picture(image_path, entries)
                 picture = [types.Part.from_bytes(data=data, mime_type=mime)]
-            instructions, text = write_request(entries, glossary or [], context, view)
+            instructions, text = write_request(
+                entries, glossary or [], context, view, background
+            )
             contents: Any = [*picture, text] if picture else text
             length = sum(len(e.get("ja_text") or "") for e in entries)
             reply, spent = self._run(
@@ -383,6 +396,26 @@ class MangaTranslationEngine:
             if not texts:
                 raise TranslationError("Gemini sent back a reply that could not be read. Try again.")
             return texts, spent
+        except Stopped:
+            raise
+        except Exception as e:
+            raise self._failure(e, patience.half_price) from None
+
+    def ask(
+        self, instructions: str, text: str, max_output: int, patience: Patience | None = None
+    ) -> tuple[str, dict]:
+        """One question that needs some thinking. Returns the reply and what it cost."""
+        patience = patience or Patience()
+        try:
+            return self._run(
+                self._ask_until_answered(
+                    patience,
+                    contents=text,
+                    max_output=max_output,
+                    careful=True,
+                    system_instruction=instructions,
+                )
+            )
         except Stopped:
             raise
         except Exception as e:

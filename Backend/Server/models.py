@@ -134,6 +134,8 @@ class Knowledge(BaseModel):
     relationships: List[Relationship] = Field([], max_length=2000)
     terms: List[Term] = Field([], max_length=2000)
     jokes: List[Term] = Field([], max_length=500)
+    # Suggestions the user did not want, and what they deleted, so that neither comes back
+    declined: List[Annotated[str, StringConstraints(max_length=700)]] = Field([], max_length=5000)
 
     @model_validator(mode="after")
     def drop_loose_ends(self):

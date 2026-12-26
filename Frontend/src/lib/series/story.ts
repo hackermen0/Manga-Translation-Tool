@@ -41,6 +41,8 @@ export interface Story {
 	relationships: Relationship[];
 	terms: Term[];
 	jokes: Term[];
+	/** Suggestions that must not come back, by their key; see suggestions.ts. */
+	declined: string[];
 }
 
 /** Room between the middles of two faces on the map. */

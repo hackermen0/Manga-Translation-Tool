@@ -28,6 +28,11 @@
 		selected?.kind === 'relationship' && story.relationships.find((r) => r.id === selected!.id)
 	);
 
+	/** Shows everyone, for when several were added at once. */
+	export function showAll() {
+		map?.fit();
+	}
+
 	function add() {
 		const id = seriesState.edit(`add ${++added}`, (s) => addCharacter(s).id);
 		if (!id) return;
@@ -46,7 +51,7 @@
 				<p class="text-ink font-semibold">Who is in this story?</p>
 				<p class="text-soft max-w-sm text-sm">
 					Add the main characters with a face from the manga, then connect them to show how they are
-					related.
+					related. Or let Gemini suggest them with "Fill in from a chapter".
 				</p>
 				<Button class="pointer-events-auto" icon={UserPlus} onclick={add}>Add a character</Button>
 			</div>

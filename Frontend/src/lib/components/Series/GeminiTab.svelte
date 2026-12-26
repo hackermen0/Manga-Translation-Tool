@@ -72,8 +72,9 @@
 
 <div class="flex max-w-3xl flex-col gap-5">
 	<p class="text-soft text-sm">
-		This is exactly what is sent when you translate a page. For now that is the text on the page and
-		the terms that appear in it. Characters, notes and summaries are not sent yet.
+		This is exactly what is sent when you translate a page. It only gets what that page needs: at
+		most eight characters, the terms and jokes that appear on it, your notes, the summaries of this
+		chapter and the last one, and the lines just before.
 	</p>
 	{#if chapters.length === 0}
 		<p class="text-muted text-sm">Add a chapter to see what is sent for its pages.</p>

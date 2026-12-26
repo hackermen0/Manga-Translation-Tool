@@ -7,6 +7,8 @@
 		title: string;
 		/** What the button that finishes says. */
 		action: string;
+		/** What the button that closes says. */
+		cancel?: string;
 		isDangerous?: boolean;
 		isWide?: boolean;
 		isReady?: boolean;
@@ -19,6 +21,7 @@
 	let {
 		title,
 		action,
+		cancel = 'Cancel',
 		isDangerous = false,
 		isWide = false,
 		isReady = true,
@@ -77,7 +80,7 @@
 			{/if}
 			<div class="mt-5 flex justify-end gap-3">
 				<Button variant="outline" size="sm" type="button" onclick={onclose} disabled={isWorking}>
-					Cancel
+					{cancel}
 				</Button>
 				<Button
 					variant={isDangerous ? 'destructive' : 'default'}

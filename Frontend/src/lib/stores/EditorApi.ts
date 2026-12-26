@@ -138,6 +138,48 @@ export const apiExportStory = (seriesId: string): Promise<object> =>
 export const apiReadStoryFile = (seriesId: string, contents: object): Promise<Story> =>
     ask(`series/${seriesId}/import`, 'POST', contents);
 
+const storyUrl = (workspaceId: string) => `${BACKEND_URL}/api/workspace/${workspaceId}/story`;
+
+export interface FillInPreview {
+    pages: number;
+    /** Pages whose text nobody has read yet. */
+    unread: { page_id: string; detected: boolean }[];
+    lines: number;
+    model: string;
+    half_price: boolean;
+    dollars: number | null;
+}
+
+/** What filling in from a chapter would send and cost. Sends nothing. */
+export const apiPreviewFillIn = (workspaceId: string): Promise<FillInPreview> =>
+    ask(`workspace/${workspaceId}/story/preview`, 'GET');
+
+/**
+ * Asks Gemini for suggestions from the text of a chapter. They are kept with the series until
+ * the user has looked at them. Returns false if the user stopped it.
+ */
+export const apiFillIn = async (
+    workspaceId: string,
+    onWorking: (progress: TranslationProgress) => void
+): Promise<boolean> => (await untilDone(storyUrl(workspaceId), {}, onWorking)).status === 'success';
+
+export const apiEndFillIn = (workspaceId: string, how: 'stop' | 'full-price') =>
+    endWait(storyUrl(workspaceId), how);
+
+export interface WaitingSuggestions {
+    workspace_id: string;
+    /** Name of the chapter they are from. */
+    chapter: string;
+    story: Story;
+    summary: string;
+}
+
+export const apiWaitingSuggestions = async (seriesId: string): Promise<WaitingSuggestions[]> =>
+    (await ask(`series/${seriesId}/suggestions`, 'GET')).suggestions;
+
+export const apiForgetSuggestions = (seriesId: string, workspaceId: string) =>
+    ask(`series/${seriesId}/suggestions/${workspaceId}`, 'DELETE');
+
 export interface TranslationPreview {
     /** Null if there is nothing to translate on the page. */
     request: { instructions: string; text: string; tokens_in: number; tokens_out: number } | null;
@@ -275,7 +317,15 @@ export async function apiRunTranslation(
     options: { again?: boolean; bubble_id?: number } = {},
     onWorking?: (progress: TranslationProgress) => void
 ): Promise<any> {
-    const url = translateUrl(workspaceId, pageId);
+    return untilDone(translateUrl(workspaceId, pageId), options, onWorking);
+}
+
+/** Starts work that takes long, and asks how it is going until it has finished. */
+async function untilDone(
+    url: string,
+    options: object,
+    onWorking?: (progress: TranslationProgress) => void
+): Promise<any> {
     let response = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -294,12 +344,13 @@ export async function apiRunTranslation(
 }
 
 /** Ends the wait for a translation: by giving up, or by paying the full price for this page. */
-export async function apiEndTranslationWait(
+export const apiEndTranslationWait = (
     workspaceId: string,
     pageId: string,
     how: 'stop' | 'full-price'
-): Promise<void> {
-    const url = translateUrl(workspaceId, pageId);
+) => endWait(translateUrl(workspaceId, pageId), how);
+
+async function endWait(url: string, how: 'stop' | 'full-price'): Promise<void> {
     const response =
         how === 'stop'
             ? await fetch(url, { method: 'DELETE' })

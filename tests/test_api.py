@@ -31,9 +31,10 @@ class FakeTranslator:
         self.requests = []
 
     def translate_page(self, entries, glossary=None, image_path=None, context=None, careful=False,
-                       patience=None):
+                       patience=None, background=None):
         self.requests.append(
-            {"entries": entries, "glossary": glossary, "image_path": image_path, "careful": careful}
+            {"entries": entries, "glossary": glossary, "image_path": image_path, "careful": careful,
+             "background": background}
         )
         return {e["id"]: "Ryuuji" for e in entries}, {
             "tokens": 10, "dollars": 0.001, "half_price": True
