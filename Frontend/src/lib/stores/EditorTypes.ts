@@ -1,3 +1,5 @@
+import { fonts } from './Fonts.svelte';
+
 export interface Point {
     x: number;
     y: number;
@@ -62,7 +64,10 @@ export interface TypesetStyle {
 
 export const DEFAULT_TYPESET_STYLE: TypesetStyle = {
     fontSize: 16,
-    fontFamily: 'CC Wild Words',
+    /** The usual font for manga if the user has added it, or else a free one. */
+    get fontFamily() {
+        return fonts.first('CC Wild Words', 'Comic Neue');
+    },
     fontWeight: 'normal',
     fontColor: '#000000',
     offsetX: 0,

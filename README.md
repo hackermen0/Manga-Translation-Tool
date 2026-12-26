@@ -22,7 +22,7 @@ Bubblewright turns a raw manga page into a typeset English one. It finds the spe
 - **Healing brush in the browser.** Texture extraction and Poisson blending written from scratch in TypeScript, alongside clone, restore and eraser brushes.
 - **Context-aware translation.** Gemini receives the whole page at once, with what it needs to know from the series: who the characters are, how they are related and speak, your terms and notes, and what was said just before.
 - **Series manager.** A map of the characters with faces from the manga and how they are related, plus terms, running jokes, notes and chapter summaries. It also shows exactly what is sent to Gemini for a page, and can change a name on every translated page for free. **Fill in from a chapter** lets Gemini suggest all of it except the faces from the text of a chapter, and you choose what to keep.
-- **Typesetting.** Text is sized to fit each bubble, with 14 comic fonts, vertical text, outlines, and dragging to reposition. Sound effects can be lettered in the style of the original: its fill, outline, tilt and shape are measured from the page.
+- **Typesetting.** Text is sized to fit each bubble, with six free fonts or your own, vertical text, outlines, and dragging to reposition. Sound effects can be lettered in the style of the original: its fill, outline, tilt and shape are measured from the page.
 - **Checking and export.** Compare with the original by split screen or onion skin, then export a page or the whole chapter as a ZIP.
 
 ![The typesetting tab, with the page strip on the left and lettering controls on the right](docs/images/editor.png)
@@ -103,6 +103,12 @@ npm run dev
 ```
 
 Open <http://localhost:5173> and choose **New series** to name your manga, then **Add chapter** to add its pages. Open a series to pick up a saved chapter. If models are missing, the app downloads them first and shows how far it is.
+
+### Your own fonts
+
+Bubblewright comes with six free fonts. The usual manga lettering fonts, such as Wild Words, Anime Ace and Komika, may not be passed on with the app, so get those from their makers and add them yourself: in the Typesetting panel, choose **Add Fonts** and pick your `.ttf` or `.otf` files. They are copied to your user settings folder, outside the project, and stay on your computer. **Load System Fonts** lists the ones already installed (Chrome and Edge only).
+
+If a chapter uses a font that isn't there, the panel says so and the text is shown in another font until you add it.
 
 ### Translation settings
 

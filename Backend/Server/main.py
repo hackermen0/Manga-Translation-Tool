@@ -28,6 +28,7 @@ from routers.text import router as text_router
 from routers.sfx import router as sfx_router
 from routers.settings import router as settings_router
 from routers.models import router as models_router
+from routers.fonts import router as fonts_router
 from dependencies import ModelMissing
 from services import model_downloads
 
@@ -96,6 +97,7 @@ app.include_router(sfx_router)
 app.include_router(text_router)
 app.include_router(settings_router)
 app.include_router(models_router)
+app.include_router(fonts_router)
 
 if __name__ == "__main__":
     # pyrefly: ignore [missing-import]

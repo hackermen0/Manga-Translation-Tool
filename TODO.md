@@ -110,6 +110,10 @@ A good PSD file needs a page that is already split into parts, so these go in or
   - [x] Replace the colours written straight into the components (over 400 places) with the theme's own
   - [x] Keep the page itself unchanged, and check that text, bubble outlines and tools are easy to see on the dark background
 - [ ] **Other translation providers** besides Gemini, such as OpenAI, Claude or DeepL, each with its own key and models in Settings
+- [ ] **Translate with a local LLM**, on the user's own computer: free, private and offline, with no key
+  - [ ] Connect to a program that runs the model, such as Ollama or LM Studio, so the app doesn't have to include one. Choose the address and model in Settings
+  - [ ] Send it the same characters, terms and story as Gemini, shortened for models that can't take as much text
+  - [ ] Compare a few models with Gemini on the same pages before recommending any: how good the English is, seconds a page, and the graphics memory each needs
 - [ ] Encrypt saved API keys with the system's own key store (they are plain text in the user's settings folder today)
 - [ ] Monthly spending limit in Settings, which stops requests when it is reached
 - [ ] Translate a whole chapter with one press
@@ -209,5 +213,6 @@ From comparing Bubblewright with other tools on 25 December 2026. Feature lists 
 - [x] Zooming keeps the page and its annotations together
 - [x] English sound effects in the style of the original, with controls
 - [x] Separate pens for bubbles and for sound effects or other text
+- [x] Only free fonts in the project. Users add their own from the Typesetting panel, and those stay on their computer
 - [x] Gemini key found when the server runs with `--reload`
 - [x] Brush strokes look the same in every tab and in the export (not committed yet)

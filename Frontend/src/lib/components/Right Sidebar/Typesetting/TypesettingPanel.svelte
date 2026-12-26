@@ -18,108 +18,11 @@
 	import { layoutBubble, maySpread } from '$lib/export/bubbleLayout';
 	import { letteringSize } from '$lib/stores/LetteringSize.svelte';
 	import { withLookOf } from '$lib/sfx/style';
+	import { fontOf } from '$lib/export/textLayout';
+	import { fonts } from '$lib/stores/Fonts.svelte';
 	import { Separator } from 'bits-ui';
 	import SfxStyleSection from './SfxStyleSection.svelte';
-	let fontOptions = $state([
-		{
-			label: 'CC Wild Words',
-			value: 'CC Wild Words',
-			styleType: 'Comic Serif/Sans Mix',
-			purpose: 'Standard Dialogue',
-			tone: 'Neutral / Narrative'
-		},
-		{
-			label: 'Manga Temple',
-			value: 'Manga Temple',
-			styleType: 'Classic Manga Sans',
-			purpose: 'Standard Dialogue',
-			tone: 'Traditional / Narrative'
-		},
-		{
-			label: 'Anime Ace',
-			value: 'Anime Ace',
-			styleType: 'Clean Comic Sans',
-			purpose: 'Budget Standard Speech',
-			tone: 'Casual / Friendly'
-		},
-		{
-			label: 'Komika Hands',
-			value: 'Komika Hands',
-			styleType: 'Clean Dialogue Sans',
-			purpose: 'Modern Speech / Thoughts',
-			tone: 'Friendly / Energetic'
-		},
-		{
-			label: 'Komika Axis',
-			value: 'Komika Axis',
-			styleType: 'Heavy Rounded Comic',
-			purpose: 'Exclamations / Main Dialogue',
-			tone: 'Impactful / Confident'
-		},
-		{
-			label: 'Creative Block BB',
-			value: 'Creative Block BB',
-			styleType: 'Square Comic Sans',
-			purpose: 'Heroic Dialogue / Main Story',
-			tone: 'Bold / Energetic'
-		},
-		{
-			label: 'Badaboom BB',
-			value: 'Badaboom BB',
-			styleType: 'Action SFX Display',
-			purpose: 'Screaming / Sound Effects',
-			tone: 'Excited / High Impact'
-		},
-		{
-			label: 'Damn Noisy Kids',
-			value: 'Damn Noisy Kids',
-			styleType: 'Jittery SFX',
-			purpose: 'Angry Shouting / SFX',
-			tone: 'Aggressive / Loud'
-		},
-		{
-			label: 'Feast of Flesh BB',
-			value: 'Feast of Flesh BB',
-			styleType: 'Distressed Horror Display',
-			purpose: 'Demons / Threatening Speech / SFX',
-			tone: 'Scary / Creepy / Menacing'
-		},
-		{
-			label: 'CC Lettering Black',
-			value: 'CC Lettering Black',
-			styleType: 'Heavy Gothic/Bold',
-			purpose: 'Villains / Dark Artifacts',
-			tone: 'Menacing / Authoritative'
-		},
-		{
-			label: 'Whiz Bang',
-			value: 'Whiz Bang',
-			styleType: 'Jittery / Angular',
-			purpose: 'Screaming / Shock',
-			tone: 'Panicked / High Energy'
-		},
-		{
-			label: 'Catholic School Girls',
-			value: 'Catholic School Girls',
-			styleType: 'Chalkboard Handwriting',
-			purpose: 'Side Notes / Whispers / Flashbacks',
-			tone: 'Cute / Playful'
-		},
-		{
-			label: 'Kid Kosmic',
-			value: 'Kid Kosmic',
-			styleType: 'Blocky Comic Handwriting',
-			purpose: 'Internal Thoughts / Child Characters',
-			tone: 'Whimsical / Innocent'
-		},
-		{
-			label: 'Augie',
-			value: 'Augie',
-			styleType: 'Handwriting',
-			purpose: 'Internal Monologue',
-			tone: 'Intimate / Reflective'
-		}
-	]);
+	import FontPicker from './FontPicker.svelte';
 
 	let bubbles = $derived(editorState.activePage?.bubbles || []);
 	let totalBubbles = $derived(bubbles.length);
@@ -129,52 +32,6 @@
 		return idx !== -1 ? idx : 0;
 	});
 	let activeBubble = $derived(bubbles[activeBubbleIndex]);
-	let selectedFontMetadata = $derived(
-		fontOptions.find(
-			(f) => f.value === (activeBubble?.typeset?.fontFamily || DEFAULT_TYPESET_STYLE.fontFamily)
-		)
-	);
-
-	let localFontsLoaded = $state(false);
-	let isFontLoading = $state(false);
-
-	async function loadLocalFonts() {
-		if (!('queryLocalFonts' in window)) {
-			alert(
-				'Your browser does not support the Local Font Access API. Please use a Chromium-based browser (Chrome, Edge).'
-			);
-			return;
-		}
-		try {
-			isFontLoading = true;
-			// @ts-ignore
-			const availableFonts = await window.queryLocalFonts();
-			const uniqueFonts = new Set<string>();
-			for (const fontData of availableFonts) {
-				uniqueFonts.add(fontData.family);
-			}
-
-			const newFonts = Array.from(uniqueFonts).map((f) => ({
-				label: f,
-				value: f,
-				styleType: 'System Font',
-				purpose: 'User Installed',
-				tone: 'Varies'
-			}));
-
-			for (const nf of newFonts) {
-				if (!fontOptions.find((opt) => opt.value === nf.value)) {
-					fontOptions.push(nf);
-				}
-			}
-			localFontsLoaded = true;
-		} catch (err: any) {
-			console.error(err);
-			alert('Failed to load local fonts. You may have denied permission.');
-		} finally {
-			isFontLoading = false;
-		}
-	}
 
 	$effect(() => {
 		if (
@@ -257,8 +114,9 @@
 	// Bumped once the font has loaded: text measured with a fallback font is the wrong size.
 	let fontsVersion = $state(0);
 	$effect(() => {
-		const { fontFamily } = activeBubble?.typeset ?? DEFAULT_TYPESET_STYLE;
-		document.fonts.load(`16px "${fontFamily}"`).finally(() => fontsVersion++);
+		fonts.added;
+		const font = fontOf(activeBubble?.typeset ?? DEFAULT_TYPESET_STYLE, 16);
+		fonts.ready([font]).then(() => fontsVersion++);
 	});
 
 	/** The size on the page, which Auto-fit chooses itself. */
@@ -372,69 +230,16 @@
 				<Separator.Root orientation="horizontal" class="h-[2px] w-full shrink-0 bg-control" />
 				<SfxStyleSection />
 				<Separator.Root orientation="horizontal" class="h-[2px] w-full shrink-0 bg-control" />
-				<!-- Font Family -->
-				<div class="flex flex-col gap-2 px-1">
-					<div class="flex items-center justify-between">
-						<p class="text-sm font-semibold text-ink">Font Family</p>
-						<Button
-							variant="outline"
-							size="sm"
-							class="h-6 px-2 text-xs"
-							onclick={loadLocalFonts}
-							disabled={localFontsLoaded || isFontLoading}
-						>
-							{isFontLoading
-								? 'Loading...'
-								: localFontsLoaded
-									? 'System Fonts Loaded'
-									: 'Load System Fonts'}
-						</Button>
-					</div>
-					<select
-						value={typeset.fontFamily}
-						onchange={(e) => {
-							if (editorState.activePage && activeBubbleIndex >= 0) {
-								startStyleChange();
-								if (!editorState.activePage.bubbles[activeBubbleIndex].typeset) {
-									editorState.activePage.bubbles[activeBubbleIndex].typeset = {
-										...DEFAULT_TYPESET_STYLE
-									};
-								}
-								editorState.activePage.bubbles[activeBubbleIndex].typeset!.fontFamily = (
-									e.target as HTMLSelectElement
-								).value;
-								handleStyleChange();
-								endStyleChange();
-							}
-						}}
-						class="border-primary-border focus:outline-accent focus:ring-accent w-full rounded-lg border bg-surface px-3 py-2 text-sm text-ink focus:ring-1"
-					>
-						{#each fontOptions as font}
-							<option value={font.value} style="font-family: '{font.value}', sans-serif;"
-								>{font.label}</option
-							>
-						{/each}
-					</select>
-					{#if selectedFontMetadata}
-						<div
-							class="border-accent/20 bg-accent/5 mt-1 flex flex-col gap-1.5 rounded-lg border p-3 text-xs shadow-inner"
-						>
-							<div class="flex items-center justify-between">
-								<span class="font-semibold text-muted">Style:</span>
-								<span class="font-medium text-ink">{selectedFontMetadata.styleType}</span>
-							</div>
-							<div class="flex items-center justify-between">
-								<span class="font-semibold text-muted">Purpose:</span>
-								<span class="text-right font-medium text-ink">{selectedFontMetadata.purpose}</span
-								>
-							</div>
-							<div class="flex items-center justify-between">
-								<span class="font-semibold text-muted">Tone:</span>
-								<span class="text-accent-ink font-medium">{selectedFontMetadata.tone}</span>
-							</div>
-						</div>
-					{/if}
-				</div>
+				<FontPicker
+					value={typeset.fontFamily}
+					onchange={(fontFamily) => {
+						startStyleChange();
+						activeBubble.typeset ??= { ...DEFAULT_TYPESET_STYLE };
+						activeBubble.typeset.fontFamily = fontFamily;
+						handleStyleChange();
+						endStyleChange();
+					}}
+				/>
 				<!-- Sound effects take these from their own style -->
 				{#if !typeset.sfx}
 				<!-- Font Size + Auto-Fit -->

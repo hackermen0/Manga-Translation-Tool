@@ -83,6 +83,11 @@ export function fontOf(style: TypesetStyle, size: number): string {
 	return `${italic}${style.fontWeight} ${size}px "${style.fontFamily}", "Comic Neue", "Comic Sans MS", sans-serif`;
 }
 
+/** Without its own font, a sound effect gets one that also suits it. */
+export function sfxFontOf(fontFamily: string, size: number): string {
+	return `${size}px "${fontFamily}", "Bangers", sans-serif`;
+}
+
 /**
  * Kerning is off wherever lettering is measured or drawn: some comic fonts pull commas and full
  * stops so far under the letter before them that they can't be told apart.

@@ -29,4 +29,14 @@ The images in `docs/images/` show pages from [*Pepper&Carrot*](https://www.peppe
 
 ## Fonts
 
-The fonts in `Frontend/static/fonts/` are the property of their designers, including Blambot, Comicraft and Apostrophic Labs. They are **not** covered by this project's licence. Check each designer's terms before using or redistributing them.
+The fonts in `Frontend/static/fonts/` keep their own licences, which allow passing them on:
+
+| Font | Licence |
+|---|---|
+| Bangers | [SIL Open Font License 1.1](Frontend/static/fonts/Bangers-OFL.txt) |
+| Comic Neue | [SIL Open Font License 1.1](Frontend/static/fonts/ComicNeue-OFL.txt) |
+| Covered By Your Grace, by Kimberly Geswein | [SIL Open Font License 1.1](Frontend/static/fonts/CoveredByYourGrace-OFL.txt) |
+| Patrick Hand, by Patrick Wagesreiter | [SIL Open Font License 1.1](Frontend/static/fonts/PatrickHand-OFL.txt) |
+| Luckiest Guy and Permanent Marker | [Apache License 2.0](Frontend/static/fonts/PermanentMarker-LuckiestGuy-LICENSE.txt) |
+
+Please don't add fonts here that may not be passed on. Users add those themselves, and they are kept outside the project.

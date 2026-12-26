@@ -4,6 +4,8 @@
 	import { layoutBubble } from '$lib/export/bubbleLayout';
 	import { letteringSize } from '$lib/stores/LetteringSize.svelte';
 	import { fontOf, KERNING } from '$lib/export/textLayout';
+	import { fontsOf } from '$lib/export/pageFonts';
+	import { fonts } from '$lib/stores/Fonts.svelte';
 	import { renderSfx } from '$lib/sfx/renderSfx';
 	import type { MangaBubble } from '$lib/stores/Editor.svelte';
 	let { intrinsicWidth, intrinsicHeight, interactive = true } = $props<{
@@ -17,14 +19,9 @@
 	// Bumped once fonts finish loading: text measured with a fallback font is the wrong size.
 	let fontsVersion = $state(0);
 	$effect(() => {
-		const families = new Set(
-			(editorState.activePage?.bubbles ?? []).map(
-				(b) => (b.typeset ?? DEFAULT_TYPESET_STYLE).fontFamily
-			)
-		);
-		Promise.allSettled([...families].map((f) => document.fonts.load(`16px "${f}"`))).then(
-			() => fontsVersion++
-		);
+		fonts.added;
+		const { bubbles = [] } = editorState.activePage ?? {};
+		fonts.ready(fontsOf(bubbles)).then(() => fontsVersion++);
 	});
 
 	function layOut(bubble: MangaBubble) {

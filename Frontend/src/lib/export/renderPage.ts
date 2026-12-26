@@ -4,7 +4,9 @@ import { DEFAULT_TYPESET_STYLE, type MangaPage, type TypesetStyle } from '$lib/s
 import { renderSfx } from '$lib/sfx/renderSfx';
 import { createStrokeCanvas, drawStrokes } from './strokes';
 import { letteringSize } from '$lib/stores/LetteringSize.svelte';
+import { fonts } from '$lib/stores/Fonts.svelte';
 import { layoutBubble } from './bubbleLayout';
+import { fontsOf } from './pageFonts';
 import { fontOf, getBBox, KERNING, type LetteringPiece } from './textLayout';
 
 /** How the finished page is combined with the original in the quality-check view. */
@@ -64,15 +66,7 @@ async function fetchImage(endpoint: string): Promise<HTMLImageElement> {
 
 /** Fonts must be ready before measuring, otherwise text is laid out with a fallback. */
 async function loadPageFonts(page: MangaPage): Promise<void> {
-	const fonts = page.bubbles
-		.filter((bubble) => bubble.en_text?.trim())
-		.map((bubble) => {
-			const font = fontOf(bubble.typeset ?? DEFAULT_TYPESET_STYLE, 16);
-			return document.fonts.load(font).catch((err) => {
-				console.warn(`Failed to pre-load font: ${font}`, err);
-			});
-		});
-	await Promise.all(fonts);
+	await fonts.ready(fontsOf(page.bubbles));
 }
 
 function drawLettering(ctx: CanvasRenderingContext2D, page: MangaPage) {

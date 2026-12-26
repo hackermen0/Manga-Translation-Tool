@@ -21,15 +21,20 @@ export async function exportPage(
 	saveAs(canvas.toDataURL('image/png'), `manga_page_${page.pageId}_export.png`);
 }
 
-export async function exportPagesAsZip(workspaceId: string | null, pages: MangaPage[]) {
+/** Unpacking the file makes a folder with the same name. */
+export async function exportPagesAsZip(
+	workspaceId: string | null,
+	pages: MangaPage[],
+	name: string
+) {
 	const zip = new JSZip();
 	for (const page of pages) {
 		try {
 			const canvas = await renderPageToCanvas(workspaceId, page);
 			const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
 			if (blob) {
-				const name = page.originalFilename;
-				const baseName = name.substring(0, name.lastIndexOf('.')) || name;
+				const original = page.originalFilename;
+				const baseName = original.substring(0, original.lastIndexOf('.')) || original;
 				zip.file(`${baseName}_translated.png`, blob);
 			}
 		} catch (err) {
@@ -38,6 +43,6 @@ export async function exportPagesAsZip(workspaceId: string | null, pages: MangaP
 	}
 
 	const url = URL.createObjectURL(await zip.generateAsync({ type: 'blob' }));
-	saveAs(url, 'manga_translation_export.zip');
+	saveAs(url, `${name}.zip`);
 	URL.revokeObjectURL(url);
 }

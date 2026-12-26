@@ -15,6 +15,7 @@
 	import QualityOverlay from './QualityOverlay.svelte';
 	import { BACKEND_URL } from '$lib/config';
 	import { exportPage, exportPagesAsZip } from '$lib/export/exportPages';
+	import { chapterFileName } from '$lib/export/fileName';
 
 	let sortedLayers = $derived([...layerStateManager.layerList].sort((a, b) => a.zIndex - b.zIndex));
 	let hasImages = $derived(sortedLayers.some((l) => l.imageID && imageState.images[l.imageID]));
@@ -204,7 +205,8 @@
 			alert('No pages available to export.');
 			return;
 		}
-		await exportPagesAsZip(editorState.workspaceId, editorState.pages);
+		const name = chapterFileName(editorState.series?.name, editorState.workspaceName);
+		await exportPagesAsZip(editorState.workspaceId, editorState.pages, name);
 	}
 
 	$effect(() => {

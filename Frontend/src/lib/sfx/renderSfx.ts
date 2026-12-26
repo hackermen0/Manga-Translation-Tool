@@ -4,7 +4,7 @@
  * The editor and the export both use this, so they always show the same thing.
  */
 import type { MangaBubble } from '$lib/stores/EditorTypes';
-import { getBBox, toFontText } from '$lib/export/textLayout';
+import { getBBox, sfxFontOf, toFontText } from '$lib/export/textLayout';
 import { layoutSfx, type Letter } from './layout';
 import { paintSfx } from './paint';
 
@@ -20,7 +20,7 @@ export interface SfxImage {
 }
 
 function measureLetters(ctx: CanvasRenderingContext2D, text: string, font: string) {
-	ctx.font = `200px "${font}", sans-serif`;
+	ctx.font = sfxFontOf(font, 200);
 	const capital = ctx.measureText('H').actualBoundingBoxAscent || 140;
 	const lines: Letter[][] = text.split('\n').map((line) =>
 		[...line].map((char) => ({
@@ -62,7 +62,7 @@ export function renderSfx(bubble: MangaBubble): SfxImage | null {
 	canvas.width = width * SCALE;
 	canvas.height = height * SCALE;
 
-	ctx.font = `200px "${font}", sans-serif`;
+	ctx.font = sfxFontOf(font, 200);
 	ctx.textAlign = 'center';
 	ctx.textBaseline = 'alphabetic';
 	placed.forEach((p) => {

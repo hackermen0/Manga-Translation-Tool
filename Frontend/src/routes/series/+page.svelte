@@ -23,6 +23,7 @@
 	import StoryTab from '$lib/components/Series/StoryTab.svelte';
 	import SuggestionsDialog from '$lib/components/Series/SuggestionsDialog.svelte';
 	import TermList from '$lib/components/Series/TermList.svelte';
+	import { toFileName } from '$lib/export/fileName';
 	import { addStory, changeName } from '$lib/series/story';
 	import { acceptSuggestions } from '$lib/series/suggestions';
 	import {
@@ -177,7 +178,7 @@
 			const url = URL.createObjectURL(new Blob([contents], { type: 'application/json' }));
 			const link = document.createElement('a');
 			link.href = url;
-			link.download = `${series!.name.replace(/[\\/:*?"<>|]/g, '')} - characters and terms.json`;
+			link.download = `${toFileName(series!.name)} - characters and terms.json`;
 			link.click();
 			setTimeout(() => URL.revokeObjectURL(url), 10_000);
 		} catch (err) {

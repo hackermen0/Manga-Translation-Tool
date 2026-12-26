@@ -5,6 +5,7 @@ import {
 	type SfxStyle,
 	type TypesetStyle
 } from '$lib/stores/EditorTypes';
+import { fonts } from '$lib/stores/Fonts.svelte';
 
 /** What the server measured for one sound effect. */
 export interface MeasuredSfx {
@@ -20,15 +21,15 @@ const SENTENCE = 6;
 
 export type SfxFill = 'black' | 'dots' | 'grey' | 'white';
 
-/** Fonts for sound effects, by the thickness of their strokes. */
+/** Fonts for sound effects, by the thickness of their strokes: the user's own, or else a free one. */
 export function pickSfxFont(style: SfxStyle): string {
 	const size = letterSize(style);
 	const weight = style.stroke / size;
-	if (style.fill === 'solid' && weight < 0.1) return 'Kid Kosmic';
+	if (style.fill === 'solid' && weight < 0.1) return fonts.first('Kid Kosmic', 'Patrick Hand');
 	// Outlined letters need thick strokes, or there is no room for their fill.
-	if (style.fill !== 'solid') return 'Komika Axis';
-	if (style.roughness > 0.35) return 'Damn Noisy Kids';
-	return 'Badaboom BB';
+	if (style.fill !== 'solid') return fonts.first('Komika Axis', 'Luckiest Guy');
+	if (style.roughness > 0.35) return fonts.first('Damn Noisy Kids', 'Permanent Marker');
+	return fonts.first('Badaboom BB', 'Bangers');
 }
 
 function letterSize(style: SfxStyle): number {
